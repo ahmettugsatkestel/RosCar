@@ -1,0 +1,35 @@
+[0.327s] Invoking command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build --no-deps symlink_data --force
+[0.464s] running develop
+[0.541s] running egg_info
+[0.541s] writing view_robot_pkg.egg-info/PKG-INFO
+[0.542s] writing dependency_links to view_robot_pkg.egg-info/dependency_links.txt
+[0.542s] writing entry points to view_robot_pkg.egg-info/entry_points.txt
+[0.542s] writing requirements to view_robot_pkg.egg-info/requires.txt
+[0.542s] writing top-level names to view_robot_pkg.egg-info/top_level.txt
+[0.543s] reading manifest file 'view_robot_pkg.egg-info/SOURCES.txt'
+[0.545s] writing manifest file 'view_robot_pkg.egg-info/SOURCES.txt'
+[0.546s] running build_ext
+[0.546s] Creating /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view-robot-pkg.egg-link (link to .)
+[0.546s] Installing circle_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.546s] Installing encoder_odometry script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.546s] Installing mission_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.546s] Installing path_tracker script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.547s] Installing task_b_node script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.547s] Installing twin_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.547s] 
+[0.547s] Installed /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg
+[0.547s] running symlink_data
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/resource/view_robot_pkg -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/ament_index/resource_index/packages
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/package.xml -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/launch/spawn_robot.launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/launch/display_gazebo.launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/launch/view_robot_launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/urdf/robot_description.urdf -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/urdf
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/imu_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/lidar_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/caster_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/chassis_link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/left_wheel_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/meshes/rigt_wheel_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.547s] symbolically linking /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/rviz/default_view.rviz -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/rviz
+[0.562s] Invoked command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg' returned '0': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build --no-deps symlink_data --force

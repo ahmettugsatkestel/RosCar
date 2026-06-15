@@ -1,0 +1,51 @@
+[0.387s] Invoking command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --uninstall --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build
+[0.519s] running develop
+[0.598s] Removing /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view-robot-pkg.egg-link (link to .)
+[0.615s] Invoked command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg' returned '0': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --uninstall --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build
+[0.615s] Invoking command in '/home/owner/ros2_workspaces/testing_ws/src/view_robot_pkg': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/view_robot_pkg build --build-base /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build install --record /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/install.log --single-version-externally-managed install_data --force
+[0.735s] running egg_info
+[0.735s] writing ../../build/view_robot_pkg/view_robot_pkg.egg-info/PKG-INFO
+[0.735s] writing dependency_links to ../../build/view_robot_pkg/view_robot_pkg.egg-info/dependency_links.txt
+[0.735s] writing entry points to ../../build/view_robot_pkg/view_robot_pkg.egg-info/entry_points.txt
+[0.735s] writing requirements to ../../build/view_robot_pkg/view_robot_pkg.egg-info/requires.txt
+[0.735s] writing top-level names to ../../build/view_robot_pkg/view_robot_pkg.egg-info/top_level.txt
+[0.736s] reading manifest file '../../build/view_robot_pkg/view_robot_pkg.egg-info/SOURCES.txt'
+[0.737s] writing manifest file '../../build/view_robot_pkg/view_robot_pkg.egg-info/SOURCES.txt'
+[0.737s] running build
+[0.737s] running build_py
+[0.737s] creating /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build
+[0.737s] creating /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib
+[0.737s] creating /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg
+[0.737s] copying view_robot_pkg/task_b_node.py -> /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg
+[0.737s] copying view_robot_pkg/encoder_odometry.py -> /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg
+[0.738s] copying view_robot_pkg/__init__.py -> /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg
+[0.738s] running install
+[0.738s] running install_lib
+[0.738s] creating /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg
+[0.738s] copying /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg/task_b_node.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg
+[0.738s] copying /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg/encoder_odometry.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg
+[0.738s] copying /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build/lib/view_robot_pkg/__init__.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg
+[0.738s] byte-compiling /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg/task_b_node.py to task_b_node.cpython-310.pyc
+[0.738s] byte-compiling /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg/encoder_odometry.py to encoder_odometry.cpython-310.pyc
+[0.739s] byte-compiling /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg/__init__.py to __init__.cpython-310.pyc
+[0.739s] running install_data
+[0.739s] copying resource/view_robot_pkg -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/ament_index/resource_index/packages
+[0.739s] copying package.xml -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg
+[0.739s] copying launch/spawn_robot.launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.740s] copying launch/display_gazebo.launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.740s] copying launch/view_robot_launch.py -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/launch
+[0.740s] copying urdf/robot_description.urdf -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/urdf
+[0.741s] copying meshes/imu_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.742s] copying meshes/lidar_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.742s] copying meshes/caster_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.743s] copying meshes/chassis_link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.744s] copying meshes/left_wheel_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.744s] copying meshes/rigt_wheel_Link.STL -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/meshes
+[0.745s] copying rviz/default_view.rviz -> /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/share/view_robot_pkg/rviz
+[0.745s] running install_egg_info
+[0.746s] Copying ../../build/view_robot_pkg/view_robot_pkg.egg-info to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view_robot_pkg-0.0.0-py3.10.egg-info
+[0.746s] running install_scripts
+[0.757s] Installing encoder_odometry script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.757s] Installing task_b_node script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.757s] writing list of installed files to '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/install.log'
+[0.769s] Invoked command in '/home/owner/ros2_workspaces/testing_ws/src/view_robot_pkg' returned '0': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/view_robot_pkg build --build-base /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build install --record /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/install.log --single-version-externally-managed install_data --force

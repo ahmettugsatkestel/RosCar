@@ -1,0 +1,24 @@
+[0.319s] Invoking command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build --no-deps symlink_data
+[0.454s] running develop
+[0.530s] running egg_info
+[0.530s] writing view_robot_pkg.egg-info/PKG-INFO
+[0.530s] writing dependency_links to view_robot_pkg.egg-info/dependency_links.txt
+[0.530s] writing entry points to view_robot_pkg.egg-info/entry_points.txt
+[0.530s] writing requirements to view_robot_pkg.egg-info/requires.txt
+[0.530s] writing top-level names to view_robot_pkg.egg-info/top_level.txt
+[0.531s] reading manifest file 'view_robot_pkg.egg-info/SOURCES.txt'
+[0.532s] writing manifest file 'view_robot_pkg.egg-info/SOURCES.txt'
+[0.532s] running build_ext
+[0.532s] Creating /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages/view-robot-pkg.egg-link (link to .)
+[0.533s] Installing circle_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing encoder_odometry script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing imu_fusion script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing memory_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing mission_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing path_tracker script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing task_b_node script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] Installing twin_commander script to /home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/view_robot_pkg
+[0.533s] 
+[0.533s] Installed /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg
+[0.533s] running symlink_data
+[0.548s] Invoked command in '/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg' returned '0': PYTHONPATH=/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/owner/ros2_workspaces/testing_ws/install/view_robot_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/build --no-deps symlink_data

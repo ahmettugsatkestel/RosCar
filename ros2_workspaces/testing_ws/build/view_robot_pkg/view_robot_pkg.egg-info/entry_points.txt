@@ -1,0 +1,10 @@
+[console_scripts]
+circle_commander = view_robot_pkg.circle_commander:main
+encoder_odometry = view_robot_pkg.encoder_odometry:main
+imu_fusion = view_robot_pkg.imu_fusion:main
+memory_commander = view_robot_pkg.memory_commander:main
+mission_commander = view_robot_pkg.mission_commander:main
+path_tracker = view_robot_pkg.path_tracker:main
+task_b_node = view_robot_pkg.task_b_node:main
+twin_commander = view_robot_pkg.twin_commander:main
+

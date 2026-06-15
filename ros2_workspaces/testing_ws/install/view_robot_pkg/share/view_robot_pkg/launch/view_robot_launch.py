@@ -1,0 +1,1 @@
+/home/owner/ros2_workspaces/testing_ws/build/view_robot_pkg/launch/view_robot_launch.py
