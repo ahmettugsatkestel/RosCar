@@ -1,0 +1,195 @@
+** Drc report for roscar_v2.kicad_pcb **
+** Created on 2026-11-30T18:39:40 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 31 DRC violations **
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(148.0000 mm, 118.0000 mm): Segment on Edge.Cuts
+    @(120.0000 mm, 144.0000 mm): PCB text 'RosCar v2' on F.Silkscreen
+[lib_footprint_mismatch]: 'R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal' ayak izi, 'Resistor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(74.0000 mm, 77.6200 mm): Footprint R2
+[lib_footprint_mismatch]: 'R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal' ayak izi, 'Resistor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(98.7300 mm, 124.1300 mm): Footprint R3
+[lib_footprint_mismatch]: 'PinSocket_1x22_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(73.3300 mm, 112.7000 mm): Footprint U1A
+[lib_footprint_mismatch]: 'PinHeader_1x02_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(64.0000 mm, 64.0000 mm): Footprint J6
+[lib_footprint_mismatch]: 'Kopru_Teli_P12.70mm' ayak izi, 'RosCar' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(85.0000 mm, 122.5000 mm): Footprint W2
+[lib_footprint_mismatch]: 'PinSocket_1x22_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(73.3300 mm, 87.3000 mm): Footprint U1B
+[lib_footprint_mismatch]: 'CP_Radial_D6.3mm_P2.50mm' ayak izi, 'Capacitor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(89.2500 mm, 141.5000 mm): Footprint C1
+[lib_footprint_mismatch]: 'TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal' ayak izi, 'TerminalBlock_Phoenix' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(121.0000 mm, 63.0000 mm): Footprint J5
+[lib_footprint_mismatch]: 'PinSocket_1x08_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(91.1100 mm, 117.7800 mm): Footprint U2A
+[lib_footprint_mismatch]: 'PinHeader_1x04_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(91.1100 mm, 79.5400 mm): Footprint J1
+[lib_footprint_mismatch]: 'R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal' ayak izi, 'Resistor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(70.0000 mm, 70.0000 mm): Footprint R1
+[lib_footprint_mismatch]: 'JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical' ayak izi, 'Connector_JST' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(70.0000 mm, 124.0000 mm): Footprint J2
+[lib_footprint_mismatch]: 'PinHeader_1x05_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(96.1900 mm, 82.0800 mm): Footprint J7
+[lib_footprint_mismatch]: 'Kopru_Teli_P20.32mm' ayak izi, 'RosCar' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(69.0000 mm, 83.0000 mm): Footprint W3
+[lib_footprint_mismatch]: 'Kopru_Teli_P12.70mm' ayak izi, 'RosCar' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(136.8300 mm, 108.5000 mm): Footprint W1
+[lib_footprint_mismatch]: 'PinHeader_1x04_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(83.4900 mm, 72.3800 mm): Footprint J4
+[lib_footprint_mismatch]: 'PinHeader_1x03_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(127.0000 mm, 58.5000 mm): Footprint SW1
+[lib_footprint_mismatch]: 'PinSocket_1x05_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(94.9200 mm, 94.9200 mm): Footprint U3B
+[lib_footprint_mismatch]: 'PinSocket_1x07_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(105.0800 mm, 92.3800 mm): Footprint U3A
+[lib_footprint_mismatch]: 'PinHeader_1x05_P2.54mm_Vertical' ayak izi, 'Connector_PinHeader_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(101.2700 mm, 82.0800 mm): Footprint J8
+[lib_footprint_mismatch]: 'PinSocket_1x08_P2.54mm_Vertical' ayak izi, 'Connector_PinSocket_2.54mm' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(91.1100 mm, 135.5600 mm): Footprint U2B
+[lib_footprint_mismatch]: 'JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical' ayak izi, 'Connector_JST' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(130.0000 mm, 124.0000 mm): Footprint J3
+[lib_footprint_mismatch]: 'C_Disc_D5.0mm_W2.5mm_P5.00mm' ayak izi, 'Capacitor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(78.0000 mm, 77.6200 mm): Footprint C4
+[lib_footprint_mismatch]: 'CP_Radial_D6.3mm_P2.50mm' ayak izi, 'Capacitor_THT' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(136.0000 mm, 70.0000 mm): Footprint C3
+[lib_footprint_mismatch]: 'Kopru_Teli_P5.08mm' ayak izi, 'RosCar' kütüphanesindeki kopyasıyla eşleşmiyor
+    Local override; warning
+    @(112.2500 mm, 130.5000 mm): Footprint W4
+[silk_overlap]: Silkscreen clearance
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(88.9500 mm, 74.9200 mm): PCB text 'GND' on F.Silkscreen
+    @(89.7300 mm, 78.2700 mm): Segment of J1 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(71.3700 mm, 70.5400 mm): Segment of R1 on F.Silkscreen
+    @(71.6300 mm, 73.8100 mm): Reference field of R2
+[silk_overlap]: Silkscreen clearance
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(72.3700 mm, 73.8100 mm): Reference field of R1
+    @(71.6300 mm, 73.8100 mm): Reference field of R2
+[silk_overlap]: Silkscreen clearance
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(72.3700 mm, 73.8100 mm): Reference field of R1
+    @(72.6300 mm, 77.0800 mm): Segment of R2 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: tahta kurulum kısıtlamaları ipek; warning
+    @(75.3700 mm, 77.0800 mm): Segment of R2 on F.Silkscreen
+    @(75.5000 mm, 75.1200 mm): Reference field of C4
+
+** Found 0 unconnected pads **
+
+** Found 26 Footprint errors **
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(SW1-Pin_3-Pad3)) yoksun
+    Local override; warning
+    @(132.0800 mm, 58.5000 mm): PTH pad 3 [<no net>] of SW1
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_3-Pad3)) yoksun
+    Local override; warning
+    @(78.4100 mm, 112.7000 mm): PTH pad 3 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_6-Pad6)) yoksun
+    Local override; warning
+    @(86.0300 mm, 112.7000 mm): PTH pad 6 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_13-Pad13)) yoksun
+    Local override; warning
+    @(103.8100 mm, 112.7000 mm): PTH pad 13 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_14-Pad14)) yoksun
+    Local override; warning
+    @(106.3500 mm, 112.7000 mm): PTH pad 14 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_16-Pad16)) yoksun
+    Local override; warning
+    @(111.4300 mm, 112.7000 mm): PTH pad 16 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_17-Pad17)) yoksun
+    Local override; warning
+    @(113.9700 mm, 112.7000 mm): PTH pad 17 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_20-Pad20)) yoksun
+    Local override; warning
+    @(121.5900 mm, 112.7000 mm): PTH pad 20 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1A-Pin_22-Pad22)) yoksun
+    Local override; warning
+    @(126.6700 mm, 112.7000 mm): PTH pad 22 [<no net>] of U1A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_2-Pad2)) yoksun
+    Local override; warning
+    @(75.8700 mm, 87.3000 mm): PTH pad 2 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_3-Pad3)) yoksun
+    Local override; warning
+    @(78.4100 mm, 87.3000 mm): PTH pad 3 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_5-Pad5)) yoksun
+    Local override; warning
+    @(83.4900 mm, 87.3000 mm): PTH pad 5 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_10-Pad10)) yoksun
+    Local override; warning
+    @(96.1900 mm, 87.3000 mm): PTH pad 10 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_11-Pad11)) yoksun
+    Local override; warning
+    @(98.7300 mm, 87.3000 mm): PTH pad 11 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_12-Pad12)) yoksun
+    Local override; warning
+    @(101.2700 mm, 87.3000 mm): PTH pad 12 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_13-Pad13)) yoksun
+    Local override; warning
+    @(103.8100 mm, 87.3000 mm): PTH pad 13 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_14-Pad14)) yoksun
+    Local override; warning
+    @(106.3500 mm, 87.3000 mm): PTH pad 14 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_15-Pad15)) yoksun
+    Local override; warning
+    @(108.8900 mm, 87.3000 mm): PTH pad 15 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_18-Pad18)) yoksun
+    Local override; warning
+    @(116.5100 mm, 87.3000 mm): PTH pad 18 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_19-Pad19)) yoksun
+    Local override; warning
+    @(119.0500 mm, 87.3000 mm): PTH pad 19 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U1B-Pin_20-Pad20)) yoksun
+    Local override; warning
+    @(121.5900 mm, 87.3000 mm): PTH pad 20 [<no net>] of U1B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U2B-Pin_3-Pad3)) yoksun
+    Local override; warning
+    @(96.1900 mm, 135.5600 mm): PTH pad 3 [<no net>] of U2B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U3A-Pin_1-Pad1)) yoksun
+    Local override; warning
+    @(105.0800 mm, 92.3800 mm): PTH pad 1 [<no net>] of U3A
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U3B-Pin_1-Pad1)) yoksun
+    Local override; warning
+    @(94.9200 mm, 94.9200 mm): PTH pad 1 [<no net>] of U3B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U3B-Pin_2-Pad2)) yoksun
+    Local override; warning
+    @(94.9200 mm, 97.4600 mm): PTH pad 2 [<no net>] of U3B
+[net_conflict]: Ped, şematik tarafından verilen ağdan (unconnected-(U3B-Pin_3-Pad3)) yoksun
+    Local override; warning
+    @(94.9200 mm, 100.0000 mm): PTH pad 3 [<no net>] of U3B
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **

@@ -1,0 +1,14 @@
+# yerel / geçici
+kicad/araclar/__pycache__/
+*.kicad_prl
+*.lck
+~$*
+fp-info-cache
+
+# Üçüncü taraf dosyalar: GrabCAD modelleri ve üretici datasheet'leri bu herkese açık depoya konmaz
+# (yerelde durur; nereden indirildikleri TASARIM.md'de). KiCad 3B görünümü ve SolidWorks montajı
+# bunları ../cad/grabcad altında arar.
+cad/grabcad/
+cad/sw/grabcad_*
+cad/sw/n20_enkoderli_*
+datasheets/*.pdf

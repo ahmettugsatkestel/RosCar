@@ -1,0 +1,13 @@
+RosCar v2 - delik listesi (Dremel)
+
+  O0.8 mm : 14 adet
+  O1.0 mm : 113 adet
+  O1.3 mm : 2 adet
+  O3.2 mm : 4 adet
+  toplam   : 133
+
+Kopru telleri (ust yuzde duz tel, alt yuzde lehim):
+  W1   +5V       12.7 mm
+  W2   GND       12.7 mm
+  W3   +3V3      20.3 mm
+  W4   GND        5.1 mm

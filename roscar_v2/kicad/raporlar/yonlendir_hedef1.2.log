@@ -1,0 +1,27 @@
+deneme 0: basarisiz 1  kopru 1  uzunluk 698 mm  (29 s)
+deneme 1: basarisiz 1  kopru 1  uzunluk 729 mm  (27 s)
+deneme 2: basarisiz 2  kopru 2  uzunluk 657 mm  (9 s)
+deneme 3: basarisiz 0  kopru 0  uzunluk 746 mm  (4 s)
+deneme 4: basarisiz 2  kopru 2  uzunluk 657 mm  (11 s)
+deneme 5: basarisiz 0  kopru 0  uzunluk 710 mm  (3 s)
+deneme 6: basarisiz 2  kopru 2  uzunluk 657 mm  (11 s)
+deneme 7: basarisiz 0  kopru 0  uzunluk 710 mm  (3 s)
+SECILEN: (0, 0, 709.6251980533468) sira: ['VIN_5V', '+5V', '+3V3', 'MA1', 'MA2', 'MB1', 'MB2', 'CAM_RXD', 'BIN2', 'PWMA', 'BIN1', 'CAM_TXD', 'PWMB', 'AIN2', 'I2C_SDA', 'ENC_LB', 'ENC_LA', 'AIN1', 'STBY', 'XSHUT_R', 'ENC_RA', 'VBAT', 'ENC_RB', 'VBAT_ADC', 'I2C_SCL', 'XSHUT_L']
+GENIS YENIDEN CIZILEN (1.2 mm, 6 s): [(0, 'VIN_5V'), (0, '+5V'), (0, '+3V3'), (0, 'MA2'), (0, 'MB2'), (0, 'BIN2'), (0, 'PWMA'), (0, 'BIN1'), (0, 'CAM_TXD'), (0, 'PWMB'), (0, 'AIN2'), (0, 'I2C_SDA'), (0, 'ENC_LB'), (0, 'VBAT'), (0, 'ENC_RB'), (0, 'VBAT_ADC'), (0, 'XSHUT_L'), (1, 'VIN_5V'), (1, '+5V'), (1, '+3V3'), (1, 'MA2'), (1, 'MB2'), (1, 'PWMA'), (1, 'BIN1'), (1, 'CAM_TXD'), (1, 'PWMB'), (1, 'AIN2'), (1, 'I2C_SDA'), (1, 'ENC_LB'), (1, 'VBAT'), (1, 'ENC_RB'), (1, 'VBAT_ADC'), (1, 'XSHUT_L')]
+GND: tek ada, 0 tur
+toplam kopru: 0
+Adding duplicate image handler for 'PNG file'
+Adding duplicate image handler for 'JPEG file'
+Adding duplicate image handler for 'TIFF file'
+Adding duplicate image handler for 'GIF file'
+Adding duplicate image handler for 'PNM file'
+Adding duplicate image handler for 'PCX file'
+Adding duplicate image handler for 'IFF file'
+Adding duplicate image handler for 'Windows icon file'
+Adding duplicate image handler for 'Windows cursor file'
+Adding duplicate image handler for 'Windows animated cursor file'
+Adding duplicate image handler for 'TGA file'
+Adding duplicate image handler for 'XPM file'
+Adding duplicate image handler for 'WebP file'
+  KiCad dolgusu GND adaları (tur 0): {2: ['W4.2', 'W4.1', 'W2.2', 'W2.1', 'R3.2', 'C3.2', 'C1.2', 'C4.2', 'R2.2', 'J6.2', 'J5.2', 'J4.2', 'J8.5', 'J7.5', 'J1.4', 'J3.5', 'J2.5', 'U2B.8', 'U2A.8', 'U3B.5', 'U3B.4', 'U3A.7', 'U3A.3', 'U1B.22', 'U1B.21', 'U1B.1']}
+yazildi raporlar/son_1.2.kicad_pcb yol 129 kopru 0
