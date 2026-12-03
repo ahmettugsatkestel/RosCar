@@ -1,0 +1,296 @@
+[INFO] [launch]: All log files can be found below /home/owner/.ros/log/2026-12-03-17-50-47-026021-owner-Nitro-AN515-58-26836
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ruby $(which gz) sim-1]: process started with pid [26856]
+[INFO] [robot_state_publisher-2]: process started with pid [26859]
+[INFO] [create-3]: process started with pid [26861]
+[INFO] [parameter_bridge-4]: process started with pid [26863]
+[INFO] [tof_menzil-5]: process started with pid [26866]
+[INFO] [labirent_rviz-6]: process started with pid [26868]
+[INFO] [haritalama-7]: process started with pid [26870]
+[INFO] [sekil_bul-8]: process started with pid [26872]
+[INFO] [kesif-9]: process started with pid [26874]
+[INFO] [rviz2-10]: process started with pid [26876]
+[INFO] [rosbridge_websocket-11]: process started with pid [26878]
+[INFO] [rosapi_node-12]: process started with pid [26880]
+[create-3] [INFO] [1796309447.284459074] [ros_gz_sim]: Requesting list of world names.
+[robot_state_publisher-2] [INFO] [1796309447.314823089] [robot_state_publisher]: got segment arka_sarhos
+[robot_state_publisher-2] [INFO] [1796309447.314974902] [robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-2] [INFO] [1796309447.314992952] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-2] [INFO] [1796309447.315004699] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1796309447.315014948] [robot_state_publisher]: got segment kamera_link
+[robot_state_publisher-2] [INFO] [1796309447.315024758] [robot_state_publisher]: got segment on_sarhos
+[robot_state_publisher-2] [INFO] [1796309447.315034180] [robot_state_publisher]: got segment sag_teker
+[robot_state_publisher-2] [INFO] [1796309447.315043644] [robot_state_publisher]: got segment sol_teker
+[robot_state_publisher-2] [INFO] [1796309447.315053371] [robot_state_publisher]: got segment tof_on_link
+[rviz2-10] [INFO] [1796309447.641834272] [rviz2]: Stereo is NOT SUPPORTED
+[rviz2-10] [INFO] [1796309447.641916757] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[rviz2-10] [INFO] [1796309447.665565262] [rviz2]: Stereo is NOT SUPPORTED
+[haritalama-7] [INFO] [1796309447.686544130] [haritalama]: Haritalama: 120x120 hücre, 1 cm, labirent 4x4 (25 cm)
+[kesif-9] [INFO] [1796309447.697340587] [kesif]: Keşif başladı (dur-dön-bak, sol el). Ortada öne mesafe 6.7 cm, açık eşiği 19.1 cm
+[rviz2-10] [INFO] [1796309447.806607272] [rviz2]: Stereo is NOT SUPPORTED
+[rosbridge_websocket-11] [WARN] [1796309447.829335872] [rosbridge_websocket]: The 'default_call_service_timeout' parameter is currently set to 0.0, which means service calls will block indefinitely if no response is received. Please note that in the Jazzy and later releases, the default value for this parameter will be updated to 5.0 seconds.
+[rosbridge_websocket-11] [WARN] [1796309447.829693973] [rosbridge_websocket]: The 'call_services_in_new_thread' parameter is currently set to False, which means service calls will block the main thread. Please note that in the Jazzy and later releases, the default value for this parameter will be updated to True.
+[rosbridge_websocket-11] [WARN] [1796309447.829968336] [rosbridge_websocket]: The 'send_action_goals_in_new_thread' parameter is currently set to False, which means sending action goals will block the main thread. Please note that in the Jazzy and later releases, the default value for this parameter will be updated to True.
+[rosbridge_websocket-11] [INFO] [1796309447.832743291] [rosbridge_websocket]: Rosbridge WebSocket server started on port 9090
+[create-3] [INFO] [1796309447.987129377] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[sekil_bul-8] [INFO] [1796309448.078917658] [sekil_bul]: Şekil bulma başladı (OpenCV; gerçek araçta TinyML/FOMO)
+[create-3] [INFO] [1796309448.086059615] [ros_gz_sim]: Requested creation of entity.
+[create-3] [INFO] [1796309448.086200522] [ros_gz_sim]: OK creation of entity.
+[INFO] [create-3]: process has finished cleanly [pid 26861]
+[parameter_bridge-4] [INFO] [1796309448.288139418] [ros_gz_bridge]: Creating GZ->ROS Bridge: [clock (gz.msgs.Clock) -> clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.289138295] [ros_gz_bridge]: Creating ROS->GZ Bridge: [cmd_vel (geometry_msgs/msg/Twist) -> cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.290570499] [ros_gz_bridge]: Creating GZ->ROS Bridge: [odom (gz.msgs.Odometry) -> odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.291733531] [ros_gz_bridge]: Creating GZ->ROS Bridge: [tf (gz.msgs.Pose_V) -> tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.292404664] [ros_gz_bridge]: Creating GZ->ROS Bridge: [joint_states (gz.msgs.Model) -> joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.293068933] [ros_gz_bridge]: Creating GZ->ROS Bridge: [vl53l0x/scan (gz.msgs.LaserScan) -> vl53l0x/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.293405718] [ros_gz_bridge]: Creating GZ->ROS Bridge: [imu (gz.msgs.IMU) -> imu (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.293721552] [ros_gz_bridge]: Creating GZ->ROS Bridge: [tepe_kamera (gz.msgs.Image) -> tepe_kamera (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-4] [INFO] [1796309448.294025308] [ros_gz_bridge]: Creating GZ->ROS Bridge: [kamera/image (gz.msgs.Image) -> kamera/image (sensor_msgs/msg/Image)] (Lazy 0)
+[ruby $(which gz) sim-1] [1;33m[GUI] [Wrn] [Application.cc:908] [0m[1;33m[QT] file::/WorldStats/WorldStats.qml:53:3: QML RowLayout: Binding loop detected for property "x"[0m[1;33m[0m
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="lsm6ds3"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="ov2640"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="vl53l0x_on"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="lsm6ds3"]/gz_frame_id:<data-string>:L150]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="ov2640"]/gz_frame_id:<data-string>:L175]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="roscar"]/link[@name="base_footprint"]/sensor[@name="vl53l0x_on"]/gz_frame_id:<data-string>:L209]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[ruby $(which gz) sim-1] [1;33m[Wrn] [Ogre2Camera.cc:423] [0m[1;33mOgre2Camera::SetVisibilityMask: Mask bits [0m[1;33mc0000000[0m[1;33m are set but will be ignored as they conflict with the [0m[1;33mreserved bits used internally by the ogre2 backend.[0m[1;33m[0m
+[ruby $(which gz) sim-1] [1;33m[Wrn] [Ogre2Camera.cc:423] [0m[1;33mOgre2Camera::SetVisibilityMask: Mask bits [0m[1;33mc0000000[0m[1;33m are set but will be ignored as they conflict with the [0m[1;33mreserved bits used internally by the ogre2 backend.[0m[1;33m[0m
+[parameter_bridge-4] [INFO] [1796309450.910030717] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[haritalama-7] [INFO] [1796309451.868683332] [haritalama]: hücre kenarları: 3/40 biliniyor
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] ?   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] ?   ?   ?   ?   ?
+[haritalama-7] +---+ ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309454.529637230] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309457.010113542] [kesif]: hücre (0, 1): 2/16 gezildi
+[rviz2-10] [INFO] [1796309459.880362452] [rviz]: Message Filter dropping message: frame 'tof_on_link' at time 0.002 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[rviz2-10] [INFO] [1796309459.880766207] [rviz]: Message Filter dropping message: frame 'tof_on_link' at time 0.002 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[haritalama-7] [INFO] [1796309461.877779264] [haritalama]: hücre kenarları: 6/40 biliniyor
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] ?   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] ?   ?   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309461.993361822] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309464.834257815] [kesif]: hücre (1, 1): 3/16 gezildi
+[haritalama-7] [INFO] [1796309465.892175642] [haritalama]: hücre kenarları: 10/40 biliniyor
+[haritalama-7] + ? +---+---+ ? +
+[haritalama-7] ?   ?       ?   ?
+[haritalama-7] + ? +   + ? + ? +
+[haritalama-7] ?   ?   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309466.493948312] [kesif]: açık (0.57 m) → bir hücre ilerle
+[sekil_bul-8] [INFO] [1796309467.805096183] [sekil_bul]: BULUNDU: kirmizi kare (-0.361, 0.509)
+[kesif-9] [INFO] [1796309469.114149024] [kesif]: hücre (1, 2): 4/16 gezildi
+[haritalama-7] [INFO] [1796309469.885708990] [haritalama]: hücre kenarları: 13/40 biliniyor
+[haritalama-7] +---+---+---+ ? +
+[haritalama-7] ?           ?   ?
+[haritalama-7] + ? +   + ? + ? +
+[haritalama-7] ?   |   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[sekil_bul-8] [INFO] [1796309471.404386410] [sekil_bul]: BULUNDU: sari ucgen (-0.238, 0.127)
+[kesif-9] [INFO] [1796309473.174202875] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309475.696460367] [kesif]: hücre (1, 3): 5/16 gezildi
+[kesif-9] [INFO] [1796309477.341917827] [kesif]: açık (0.32 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309477.899411160] [haritalama]: hücre kenarları: 14/40 biliniyor
+[haritalama-7] +---+---+---+ ? +
+[haritalama-7] |           ?   ?
+[haritalama-7] + ? +   + ? + ? +
+[haritalama-7] ?   |   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309479.903831620] [kesif]: hücre (0, 3): 6/16 gezildi
+[kesif-9] [INFO] [1796309481.503353865] [kesif]: açık (0.31 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309481.917162087] [haritalama]: hücre kenarları: 15/40 biliniyor
+[haritalama-7] +---+---+---+ ? +
+[haritalama-7] |           ?   ?
+[haritalama-7] + ? +   + ? + ? +
+[haritalama-7] |   |   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309484.185747197] [kesif]: hücre (0, 2): 7/16 gezildi
+[kesif-9] [INFO] [1796309491.092484310] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309493.573151551] [kesif]: hücre (0, 3): 7/16 gezildi
+[haritalama-7] [INFO] [1796309497.908578718] [haritalama]: hücre kenarları: 16/40 biliniyor
+[haritalama-7] +---+---+---+   +
+[haritalama-7] |           ?   ?
+[haritalama-7] + ? +   + ? + ? +
+[haritalama-7] |   |   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[sekil_bul-8] [INFO] [1796309498.123531487] [sekil_bul]: BULUNDU: mavi kare (0.516, 0.385)
+[kesif-9] [INFO] [1796309498.753157751] [kesif]: açık (0.52 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309499.930398003] [haritalama]: hücre kenarları: 19/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   ?
+[haritalama-7] +---+   + ? + ? +
+[haritalama-7] |   ?   |   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309501.354704377] [kesif]: hücre (1, 3): 7/16 gezildi
+[kesif-9] [INFO] [1796309504.614581904] [kesif]: açık (0.56 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309507.216345970] [kesif]: hücre (2, 3): 8/16 gezildi
+[kesif-9] [INFO] [1796309510.499528192] [kesif]: açık (0.30 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309512.961560016] [kesif]: hücre (3, 3): 9/16 gezildi
+[kesif-9] [INFO] [1796309517.802851023] [kesif]: açık (0.52 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309517.955169636] [haritalama]: hücre kenarları: 23/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |   ?   |
+[haritalama-7] + ? + ? + ? +---+
+[haritalama-7] |   ?   ?   ?   ?
+[haritalama-7] + ? + ? + ? + ? +
+[kesif-9] [INFO] [1796309520.403227013] [kesif]: hücre (3, 2): 10/16 gezildi
+[kesif-9] [INFO] [1796309523.624164865] [kesif]: açık (0.29 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309526.326997694] [kesif]: hücre (3, 1): 11/16 gezildi
+[sekil_bul-8] [INFO] [1796309530.935799972] [sekil_bul]: BULUNDU: mor ucgen (0.003, -0.124)
+[kesif-9] [INFO] [1796309531.366123012] [kesif]: açık (0.30 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309531.947538864] [haritalama]: hücre kenarları: 27/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |   ?   |
+[haritalama-7] + ? + ? +   +---+
+[haritalama-7] |   |       ?   ?
+[haritalama-7] + ? +---+ ? + ? +
+[kesif-9] [INFO] [1796309533.869816728] [kesif]: hücre (2, 1): 12/16 gezildi
+[kesif-9] [INFO] [1796309535.468606917] [kesif]: açık (0.31 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309535.956221245] [haritalama]: hücre kenarları: 28/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |   ?   |
+[haritalama-7] + ? + ? +   +---+
+[haritalama-7] |   |       ?   ?
+[haritalama-7] + ? +---+---+ ? +
+[kesif-9] [INFO] [1796309537.988372103] [kesif]: hücre (2, 0): 13/16 gezildi
+[sekil_bul-8] [INFO] [1796309539.139031834] [sekil_bul]: BULUNDU: mavi daire (0.495, -0.380)
+[kesif-9] [INFO] [1796309539.668138002] [kesif]: açık (0.31 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309539.957934859] [haritalama]: hücre kenarları: 30/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |   ?   |
+[haritalama-7] + ? + ? +   +---+
+[haritalama-7] |   |       ?   |
+[haritalama-7] + ? +---+---+---+
+[kesif-9] [INFO] [1796309542.471453588] [kesif]: hücre (3, 0): 14/16 gezildi
+[kesif-9] [INFO] [1796309549.911043289] [kesif]: açık (0.53 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309552.510233613] [kesif]: hücre (2, 0): 14/16 gezildi
+[kesif-9] [INFO] [1796309555.812248576] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309558.315009915] [kesif]: hücre (1, 0): 15/16 gezildi
+[haritalama-7] [INFO] [1796309563.962752390] [haritalama]: hücre kenarları: 31/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |   ?   |
+[haritalama-7] + ? +---+   +---+
+[haritalama-7] |   |       ?   |
+[haritalama-7] + ? +---+---+---+
+[kesif-9] [INFO] [1796309565.714114265] [kesif]: açık (0.48 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309565.973000404] [haritalama]: hücre kenarları: 33/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   + ? +   +
+[haritalama-7] |   |   |   ?   |
+[haritalama-7] +---+   + ? +   +
+[haritalama-7] |   ?   |       |
+[haritalama-7] + ? +---+   +---+
+[haritalama-7] |   |           |
+[haritalama-7] + ? +---+---+---+
+[kesif-9] [INFO] [1796309568.334413392] [kesif]: hücre (2, 0): 15/16 gezildi
+[haritalama-7] [INFO] [1796309569.973130334] [haritalama]: hücre kenarları: 36/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] + ? +   +---+   +
+[haritalama-7] |   |   |   |   |
+[haritalama-7] +---+   +   +   +
+[haritalama-7] |   ?   |       |
+[haritalama-7] + ? +---+   +---+
+[haritalama-7] |   |           |
+[haritalama-7] + ? +---+---+---+
+[kesif-9] [INFO] [1796309570.013929961] [kesif]: açık (0.48 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309572.614836978] [kesif]: hücre (2, 1): 15/16 gezildi
+[kesif-9] [INFO] [1796309575.914983700] [kesif]: açık (0.30 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309578.404850136] [kesif]: hücre (2, 2): 16/16 gezildi
+[kesif-9] [INFO] [1796309585.611137329] [kesif]: açık (0.56 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309588.235429576] [kesif]: hücre (2, 1): 16/16 gezildi
+[kesif-9] [INFO] [1796309589.854992697] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309592.378820452] [kesif]: hücre (3, 1): 16/16 gezildi
+[kesif-9] [INFO] [1796309593.998134034] [kesif]: açık (0.52 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309596.598904297] [kesif]: hücre (3, 2): 16/16 gezildi
+[kesif-9] [INFO] [1796309600.458035937] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309603.221693667] [kesif]: hücre (3, 3): 16/16 gezildi
+[kesif-9] [INFO] [1796309604.900373767] [kesif]: açık (0.48 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309606.079191695] [haritalama]: hücre kenarları: 37/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] +   +   +---+   +
+[haritalama-7] |   |   |   |   |
+[haritalama-7] +---+   +   +   +
+[haritalama-7] |   ?   |       |
+[haritalama-7] + ? +---+   +---+
+[haritalama-7] |   |           |
+[haritalama-7] + ? +---+---+---+
+[kesif-9] [INFO] [1796309607.523862804] [kesif]: hücre (2, 3): 16/16 gezildi
+[kesif-9] [INFO] [1796309610.823712957] [kesif]: açık (0.52 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309613.426280411] [kesif]: hücre (1, 3): 16/16 gezildi
+[kesif-9] [INFO] [1796309615.107924041] [kesif]: açık (0.56 m) → bir hücre ilerle
+[haritalama-7] [INFO] [1796309616.233766400] [haritalama]: hücre kenarları: 40/40 biliniyor
+[haritalama-7] +---+---+---+---+
+[haritalama-7] |               |
+[haritalama-7] +   +   +---+   +
+[haritalama-7] |   |   |   |   |
+[haritalama-7] +---+   +   +   +
+[haritalama-7] |       |       |
+[haritalama-7] +   +---+   +---+
+[haritalama-7] |   |           |
+[haritalama-7] +---+---+---+---+
+[kesif-9] [INFO] [1796309617.770738192] [kesif]: hücre (1, 2): 16/16 gezildi
+[kesif-9] [INFO] [1796309621.253490538] [kesif]: açık (0.31 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309623.833394812] [kesif]: hücre (1, 1): 16/16 gezildi
+[kesif-9] [INFO] [1796309628.953730401] [kesif]: açık (0.30 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309631.394542842] [kesif]: hücre (0, 1): 16/16 gezildi
+[kesif-9] [INFO] [1796309633.053840214] [kesif]: açık (0.32 m) → bir hücre ilerle
+[kesif-9] [INFO] [1796309635.714017960] [kesif]: hücre (0, 0): 16/16 gezildi
+[kesif-9] [INFO] [1796309635.714533604] [kesif]: KEŞİF TAMAM: bütün hücreler gezildi, başlangıca dönüldü. Hazır: RViz'de '2D Goal Pose' ile hedef verin.

@@ -122,6 +122,12 @@ Adresler güç kesilene kadar kalır: ESP yalnız resetlenirse ön sensör 0x30'
 - Delikler: Ø0,8 × 14 (JST PH, köprü telleri) · Ø1,0 × 113 (2,54 başlıklar, R, C) · Ø1,3 × 2 (klemens) · Ø3,2 × 4 (M3) = 133.
 - Yan ToF girişleri (J7/J8) eklendikten sonra kart baştan yollandı (2026-11-24): yeni köprü teli gerekmedi, GND dolgusu tek ada, ERC 0, DRC 0 hata / 0 kopuk.
 - Köprü telleri (üstte düz tel, altta lehim): **W1** +5V 12,7 mm · **W2** GND 12,7 mm · **W3** +3V3 20,3 mm (VL53L0X beslemesi) · **W4** GND 5,1 mm.
+- **Köprü tellerinin hepsi takılmalı** (2026-12-03, bakır yollardan kontrol edildi; biri eksikse şu kopar):
+  W1 (+5V) yoksa ESP'nin 5V pini (U1A-21) karttaki 5 V'tan kopar, ESP yalnız USB'den çalışır ·
+  W2 (GND) yoksa arka bölüm (J2-5, J3-5 enkoder GND, TB6612 U2A-8 / U2B-8, R3 STBY direnci) ana GND'den kopar ·
+  W3 (+3V3) yoksa VL53L0X girişleri J1-1, J7-2, J8-2 beslemesiz kalır (yalnız ön sensör olsa da gerekli) ·
+  W4 (GND) yoksa TB6612'nin güç GND'si (U2B-8) kopar, motorlar dönmez.
+  Tel: tek damarlı (som) kalaylı tel, Ø0,5–0,6 mm (delik Ø0,8).
 - Takma sırası: önce IMU'yu alçak lehimle (ESP'nin altında kalır, üstü ESP'den 5,9 mm aşağıda), sonra W1–W4, sonra soketler.
 
 ## 8. ⚠ Üretmeden önce doğrula
@@ -133,3 +139,43 @@ Adresler güç kesilene kadar kalır: ESP yalnız resetlenirse ön sensör 0x30'
 6. Toner PDF'ini basınca bir cetvelle 1:1 kontrol et (kart 96 mm genişlik).
 7. Kamera plakasındaki pin yarıkları Freenove ESP32-S3-WROOM-CAM ölçüsüne göre (pin sıraları 25,4 mm arayla, 20'şer pin). Kartın farklıysa yazdırmadan önce söyle.
 8. OV2640'ın kartta nerede durduğu ve lens boyu (modelde FPC soketinin üstünde, lens ucu kart yüzünden 7,6 mm) tahmin. Kapağın lens deliği buna göre; kamerayı karta yerleştirip ölç.
+
+## 9. IMU ve motor bağlantıları (2026-12-03)
+Görseller:
+- `kicad/uretim/baglanti_imu_motor.png`: ESP32-S3 → TB6612 → J2/J3 motorlar ve ESP32-S3 ↔ LSM6DS3, tüm hatlarıyla. Üretmek için: `cd kicad/araclar && python baglanti_semasi.py`. Ağlar `roscar_v2.kicad_pcb` pad ağlarından okundu, §5 tablosuyla aynı.
+- `kicad/uretim/kablo_listesi.png`: karttaki her kablo girişi (J1–J8, J5, J6, SW1) için takılan kablo ve damar damar ne olduğu. Üretmek için: `python kablo_listesi.py`.
+- `kicad/uretim/montaj_imu_motor.png`: IMU modülünün ve motor kablolarının karta takılış yönü (üstten).
+- `kicad/uretim/render_ust.png`: kartın üstten görünüşü (J2 sol-arka, J3 sağ-arka, TB6612 arkada ortada, IMU ESP'nin altında).
+
+| Hat | ESP pini | Karşı uç |
+|---|---|---|
+| PWMA / AIN2 / AIN1 | J1-7 GPIO7 / J1-8 GPIO15 / J1-9 GPIO16 | TB6612 1 / 2 / 3 |
+| STBY | J1-10 GPIO17 (R3 10k → GND) | TB6612 4 |
+| BIN1 / BIN2 / PWMB | J1-11 GPIO18 / J1-12 GPIO8 / J1-15 GPIO9 | TB6612 5 / 6 / 7 |
+| MA1 / MA2 | — | TB6612 AO1 / AO2 → J2-1 (M+) / J2-6 (M−) |
+| MB1 / MB2 | — | TB6612 BO1 / BO2 → J3-1 (M+) / J3-6 (M−) |
+| ENC_LA / ENC_LB | J1-4 GPIO4 / J1-5 GPIO5 | J2-3 (A) / J2-4 (B) |
+| ENC_RA / ENC_RB | J1-19 GPIO13 / J1-18 GPIO12 | J3-3 (A) / J3-4 (B) |
+| I2C_SCL / I2C_SDA | J3-16 GPIO48 / J3-17 GPIO47 | LSM6DS3 SCL / SDA (VL53L0X'lerle ortak) |
+
+Besleme: TB6612 VM = +5V (motorlar), VCC = +3V3; enkoderler J2-2/J3-2 = +3V3, J2-5/J3-5 = GND; IMU 3V3, CS → 3V3, SA0/SCX/SDX → GND, VIN/OCS/INT1/INT2 boş.
+
+## 10. Simülasyon (Gazebo Harmonic + RViz, 2026-12-03)
+Paket: `ros2/src/roscar_sim` (ayrıntı: o klasördeki README.md). Kullanıcı isteği: Gazebo Classic değil daha yenisi,
+araçta **yalnız ön VL53L0X**, 1 m × 1 m labirent, RViz'de görmek, ROS 2 MCP ile bağlanmak.
+- Gazebo Harmonic seçildi (kullanıcı onayı); kurulum Gazebo Classic 11'i kaldırır, `testing_ws`'teki `display_gazebo.launch.py` artık çalışmaz.
+- Model ölçüleri §4'ten: teker Ø34 / aralık 83 mm, sarhoş tekerler x = ±39,5 mm (bilye 0,5 mm yukarıda), VL53L0X ön duvarın dışında yerden 47 mm, IMU (0,0). Kasa ve kapak görünümü `cad/stl` STL'lerinden.
+- Labirent: 4 × 4 hücre, 25 cm koridor, 12 mm × 10 cm duvar (`araclar/labirent_uret.py`).
+- `kesif:=true`: tek ön sensörle dur-dön-bak + sol el kuralı (§5'teki "dur-dön-bak" kipi).
+- ROS 2 MCP: `ros-mcp` (pip, ayrı sanal ortam `~/.local/share/ros-mcp-venv`), rosbridge `ws://localhost:9090` launch ile açılır.
+
+Çalıştırma: `cd roscar_v2/ros2 && colcon build --symlink-install && source install/setup.bash && ros2 launch roscar_sim sim.launch.py`
+
+## Çalışma günlüğü
+- 2026-12-02: RosCar v2 ana kart (KiCad), kasa ve montaj (SolidWorks), elde üretim dosyaları bu dala gönderildi (`c17051a`).
+- 2026-12-03: IMU + motor bağlantı şeması eklendi (`araclar/baglanti_semasi.py` → `uretim/baglanti_imu_motor.png`), §9 yazıldı. Kablo listesi eklendi (`araclar/kablo_listesi.py` → `uretim/kablo_listesi.png`).
+- 2026-12-03: ROS 2 MCP (`ros-mcp`) kuruldu ve Claude Code'a eklendi. `ros2/src/roscar_sim` simülasyon paketi yazıldı (Gazebo Harmonic, ön VL53L0X, 1 m labirent, RViz), §10.
+- 2026-12-03: Simülasyon Gazebo Harmonic 8.15'te çalıştırıldı. ROS 2 MCP ile sürüldü; `kesif:=true` ile robot labirentte hedefe ulaştı (hedef merkezinden 2,6 cm).
+- 2026-12-03: Haritalama eklendi (`haritalama.py`): yalnız ön VL53L0X ile doluluk haritası + hücre duvar haritası. Konum IMU jiroskobu + teker yolu + duvara ortalama ile (`kesif.py`). `tam_kesif:=true` ile bütün labirent gezildi, 40/40 kenar doğru. Tepe kamerası eklendi (`/tepe_kamera`, `tepe_goruntu`).
+- 2026-12-03: Yol planlama eklendi (`kesif.py`): hücre duvar haritasında BFS, RViz '2D Goal Pose' ile hedef, `/plan`. `planla:=true` kayıtlı haritayla çalışır. Üç rota denendi, hepsi en kısa yol, hedefe 1,1–1,4 cm.
+- 2026-12-03: Kamera ile şekil bulma eklendi: duvarlarda 5 renkli şekil (kare/daire/üçgen), araçta OV2640 kamera modeli (`/kamera/image`), `sekil_bul.py` (OpenCV renk + şekil, piksel yüksekliğinden uzaklık, haritaya yerleştirme; gerçek araçta TinyML/FOMO). Tam keşifte beşi de bulundu, konum hatası 0,2–0,9 cm, yanlış tespit yok.

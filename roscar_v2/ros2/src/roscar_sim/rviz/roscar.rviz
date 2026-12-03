@@ -1,0 +1,145 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded: ~
+    Splitter Ratio: 0.55
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Izgara
+      Enabled: true
+      Reference Frame: map
+      Plane: XY
+      Cell Size: 0.25
+      Plane Cell Count: 8
+      Color: 160; 160; 164
+      Alpha: 0.4
+      Offset: {X: 0, Y: 0, Z: 0}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Harita noktalari (VL53L0X)
+      Enabled: true
+      Topic:
+        Value: /harita_noktalar
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/Map
+      Name: Harita (OccupancyGrid)
+      Enabled: false
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+      Color Scheme: map
+      Alpha: 0.8
+      Draw Behind: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Hucre duvarlari (bulunan)
+      Enabled: true
+      Topic:
+        Value: /harita_hucreler
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Labirent
+      Enabled: true
+      Topic:
+        Value: /labirent
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/RobotModel
+      Name: RosCar
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+      Alpha: 1
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: false
+      Show Names: false
+      Marker Scale: 0.15
+    - Class: rviz_default_plugins/LaserScan
+      Name: VL53L0X isinlari
+      Enabled: true
+      Topic:
+        Value: /vl53l0x/scan
+        Reliability Policy: Best Effort
+      Style: Spheres
+      Size (m): 0.012
+      Color Transformer: FlatColor
+      Color: 255; 40; 200
+    - Class: rviz_default_plugins/Range
+      Name: VL53L0X mesafe
+      Enabled: true
+      Topic:
+        Value: /vl53l0x/range
+      Color: 0; 200; 255
+      Alpha: 0.35
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Bulunan sekiller
+      Enabled: true
+      Topic:
+        Value: /sekiller
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/Image
+      Name: Kamera (isaretli)
+      Enabled: true
+      Topic:
+        Value: /kamera/isaretli
+        Reliability Policy: Best Effort
+      Normalize Range: true
+    - Class: rviz_default_plugins/Path
+      Name: Plan (BFS)
+      Enabled: true
+      Topic:
+        Value: /plan
+        Durability Policy: Transient Local
+      Color: 0; 255; 120
+      Line Style: Billboards
+      Line Width: 0.02
+    - Class: rviz_default_plugins/Path
+      Name: Iz
+      Enabled: true
+      Topic:
+        Value: /iz
+      Color: 255; 170; 0
+      Line Style: Lines
+    - Class: rviz_default_plugins/Odometry
+      Name: Odom
+      Enabled: false
+      Topic:
+        Value: /odom
+  Global Options:
+    Background Color: 40; 44; 52
+    Fixed Frame: map
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: map
+      Distance: 1.6
+      Pitch: 1.0
+      Yaw: -1.5708
+      Focal Point: {X: 0, Y: 0, Z: 0}
+    Saved: ~
+Window Geometry:
+  Width: 1400
+  Height: 900

@@ -1,0 +1,201 @@
+<?xml version="1.0"?>
+<!--
+  RosCar v2 — Gazebo Harmonic simülasyon modeli.
+  Ölçüler roscar_v2/TASARIM.md §4'ten. ROS ekseni: x ileri, y sola, z yukarı.
+  (TASARIM'da X sağa, Y ileri; bu yüzden kasa ağları -90° döndürülür.)
+  Sensörler: yalnız ön VL53L0X (+ karttaki LSM6DS3 IMU).
+-->
+<robot name="roscar" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="pkg" value="$(find roscar_sim)"/>
+  <xacro:property name="teker_r" value="0.017"/>      <!-- 34 mm teker -->
+  <xacro:property name="teker_w" value="0.008"/>
+  <xacro:property name="teker_y" value="0.0415"/>     <!-- X = ±41/42 mm -->
+  <xacro:property name="sarhos_x" value="0.0395"/>    <!-- Y = ±39,5 mm -->
+  <xacro:property name="sarhos_r" value="0.005"/>     <!-- bilye Ø10 (varsayım) -->
+  <xacro:property name="sarhos_bosluk" value="0.0005"/> <!-- bilye yerden 0,5 mm yukarıda -->
+
+  <!-- ===== gövde ===== -->
+  <link name="base_footprint"/>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0.035"/>
+      <mass value="0.30"/>
+      <inertia ixx="0.00035" iyy="0.00035" izz="0.0005" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+    <visual name="kasa">
+      <origin xyz="0 0 0.010" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="file://${pkg}/meshes/kasa_v2.STL" scale="0.001 0.001 0.001"/></geometry>
+      <material name="turuncu"><color rgba="0.95 0.55 0.15 1"/></material>
+    </visual>
+    <visual name="kapak">
+      <origin xyz="0 0 0" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="file://${pkg}/meshes/ust_kapak.STL" scale="0.001 0.001 0.001"/></geometry>
+      <material name="gri"><color rgba="0.35 0.35 0.38 1"/></material>
+    </visual>
+    <!-- çarpışma: 100 x 100 mm, yerden 10..84 mm -->
+    <collision>
+      <origin xyz="0 0 0.047"/>
+      <geometry><box size="0.100 0.100 0.074"/></geometry>
+    </collision>
+  </link>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 0"/>
+  </joint>
+
+  <!-- ===== tekerler ===== -->
+  <xacro:macro name="teker" params="ad y">
+    <link name="${ad}_teker">
+      <inertial>
+        <mass value="0.02"/>
+        <inertia ixx="1.6e-6" iyy="1.6e-6" izz="2.9e-6" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <visual>
+        <origin rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
+        <material name="siyah"><color rgba="0.08 0.08 0.08 1"/></material>
+      </visual>
+      <collision>
+        <origin rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
+      </collision>
+    </link>
+    <joint name="${ad}_teker_joint" type="continuous">
+      <parent link="base_link"/><child link="${ad}_teker"/>
+      <origin xyz="0 ${y} ${teker_r}"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+    <gazebo reference="${ad}_teker">
+      <collision><surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+    </gazebo>
+  </xacro:macro>
+  <xacro:teker ad="sol" y="${teker_y}"/>
+  <xacro:teker ad="sag" y="${-teker_y}"/>
+
+  <!-- ===== sarhoş tekerler (önde + arkada), sürtünmesiz bilye ===== -->
+  <xacro:macro name="sarhos" params="ad x">
+    <link name="${ad}_sarhos">
+      <inertial>
+        <mass value="0.005"/>
+        <inertia ixx="5e-8" iyy="5e-8" izz="5e-8" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <visual><geometry><sphere radius="${sarhos_r}"/></geometry>
+        <material name="metal"><color rgba="0.8 0.8 0.85 1"/></material></visual>
+      <collision><geometry><sphere radius="${sarhos_r}"/></geometry></collision>
+    </link>
+    <joint name="${ad}_sarhos_joint" type="fixed">
+      <parent link="base_link"/><child link="${ad}_sarhos"/>
+      <origin xyz="${x} 0 ${sarhos_r + sarhos_bosluk}"/>
+    </joint>
+    <gazebo reference="${ad}_sarhos">
+      <collision><surface><friction><ode><mu>0.0</mu><mu2>0.0</mu2></ode></friction></surface></collision>
+    </gazebo>
+  </xacro:macro>
+  <xacro:sarhos ad="on" x="${sarhos_x}"/>
+  <xacro:sarhos ad="arka" x="${-sarhos_x}"/>
+
+  <!-- ===== ön VL53L0X: kapağın ön duvarının dışında, yerden 47 mm ===== -->
+  <link name="tof_on_link">
+    <visual>
+      <origin xyz="-0.0015 0 0"/>
+      <geometry><box size="0.003 0.025 0.0105"/></geometry>
+      <material name="mor"><color rgba="0.45 0.2 0.65 1"/></material>
+    </visual>
+  </link>
+  <joint name="tof_on_joint" type="fixed">
+    <parent link="base_link"/><child link="tof_on_link"/>
+    <origin xyz="0.0525 0 0.047"/>
+  </joint>
+
+  <!-- ===== ESP32-S3-CAM (OV2640): lens kapağın ön duvarından 0,6 mm dışarıda,
+       TASARIM X 2,85 mm (ROS y = -0,00285), yerden 65,75 mm ===== -->
+  <link name="kamera_link">
+    <visual>
+      <origin xyz="-0.002 0 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.004" length="0.004"/></geometry>
+      <material name="siyah"/>
+    </visual>
+  </link>
+  <joint name="kamera_joint" type="fixed">
+    <parent link="base_link"/><child link="kamera_link"/>
+    <origin xyz="0.0506 -0.00285 0.06575"/>
+  </joint>
+
+  <!-- ===== LSM6DS3 IMU: (0,0), ESP'nin altında ===== -->
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/><child link="imu_link"/>
+    <origin xyz="0 0 0.0400"/>
+  </joint>
+
+  <!-- ===== Gazebo Harmonic eklentileri ve sensörler ===== -->
+  <gazebo reference="tof_on_link">
+    <!-- VL53L0X: tek nokta ölçen ToF, ~25° görüş alanı. Işın demetiyle modellenir,
+         tof_menzil düğümü en yakın ışını sensor_msgs/Range olarak yayınlar. -->
+    <sensor name="vl53l0x_on" type="gpu_lidar">
+      <topic>vl53l0x/scan</topic>
+      <gz_frame_id>tof_on_link</gz_frame_id>
+      <update_rate>30</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal><samples>9</samples><resolution>1</resolution>
+            <min_angle>-0.2182</min_angle><max_angle>0.2182</max_angle></horizontal>
+          <vertical><samples>1</samples><resolution>1</resolution>
+            <min_angle>0</min_angle><max_angle>0</max_angle></vertical>
+        </scan>
+        <range><min>0.03</min><max>2.0</max><resolution>0.001</resolution></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="kamera_link">
+    <!-- OV2640, ~66° yatay görüş; TinyML (FOMO) 96x96 kullanır, burada 320x240 alınıp küçültülebilir -->
+    <sensor name="ov2640" type="camera">
+      <topic>kamera/image</topic>
+      <gz_frame_id>kamera_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <horizontal_fov>1.15</horizontal_fov>
+        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <clip><near>0.02</near><far>3</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="lsm6ds3" type="imu">
+      <topic>imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+    </sensor>
+  </gazebo>
+
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>sol_teker_joint</left_joint>
+      <right_joint>sag_teker_joint</right_joint>
+      <wheel_separation>${2 * teker_y}</wheel_separation>
+      <wheel_radius>${teker_r}</wheel_radius>
+      <max_linear_velocity>0.25</max_linear_velocity>
+      <max_angular_velocity>4.0</max_angular_velocity>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <topic>cmd_vel</topic>
+      <odom_topic>odom</odom_topic>
+      <tf_topic>tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+    </plugin>
+  </gazebo>
+</robot>

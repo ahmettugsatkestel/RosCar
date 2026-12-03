@@ -1,0 +1,37 @@
+[
+ {
+  "renk": "kirmizi",
+  "sekil": "kare",
+  "x": -0.3625,
+  "y": 0.4803,
+  "gorulme": 130
+ },
+ {
+  "renk": "sari",
+  "sekil": "ucgen",
+  "x": -0.246,
+  "y": 0.1191,
+  "gorulme": 34
+ },
+ {
+  "renk": "mavi",
+  "sekil": "kare",
+  "x": 0.4918,
+  "y": 0.3617,
+  "gorulme": 184
+ },
+ {
+  "renk": "mor",
+  "sekil": "ucgen",
+  "x": 0.0059,
+  "y": -0.1232,
+  "gorulme": 35
+ },
+ {
+  "renk": "mavi",
+  "sekil": "daire",
+  "x": 0.4987,
+  "y": -0.3814,
+  "gorulme": 88
+ }
+]

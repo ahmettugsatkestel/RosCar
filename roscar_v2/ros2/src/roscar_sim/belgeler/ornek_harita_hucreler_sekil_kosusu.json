@@ -1,0 +1,1 @@
+{"alan": 1.0, "n": 4, "adim": 0.25, "dikey": [[1, 1, 1, 1], [1, 0, 1, 0], [0, 1, 1, 0], [0, 0, 1, 0], [1, 1, 1, 1]], "yatay": [[1, 0, 1, 0, 1], [1, 1, 0, 0, 1], [1, 0, 0, 1, 1], [1, 1, 0, 0, 1]], "aciklama": "1 duvar, 0 a\u00e7\u0131k, -1 bilinmiyor; dikey[i][j]: x=-alan/2+i*adim \u00e7izgisinde j. sat\u0131r; yatay[i][j]: y=-alan/2+j*adim \u00e7izgisinde i. s\u00fctun"}
