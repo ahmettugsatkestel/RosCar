@@ -1,0 +1,38 @@
+# robot_localization EKF: teker odometrisi + gyro -> /odom ve TF odom->base_footprint
+# Girişler roscar_kopru'dan (EKF kipinde): /odom_teker (encoder), /imu (LSM6DS3 gyro Z).
+# Tekerden hızlar (vx, vyaw), IMU'dan yön (yaw) ve vyaw birleştirilir. Ağırlıkları mesajlardaki
+# kovaryanslar belirler (roscar_kopru: kov_vx, kov_wz_teker, kov_wz_imu, kov_yaw_imu).
+ekf_filter_node:
+  ros__parameters:
+    frequency: 50.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    publish_tf: true
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+    odom0: odom_teker
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 10
+
+    # IMU yönü (yaw) araçta 208 Hz'de tümlenip gelir: WiFi gecikmesi açıyı bozmaz.
+    # Durağanken köprü yaw'ı sabit tutar (ZUPT), bu yüzden dururken kayma olmaz.
+    imu0: imu
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_queue_size: 20
+    imu0_remove_gravitational_acceleration: false

@@ -6,6 +6,8 @@ böylece haritalama ve keşif düğümleri gerçek araçta da aynen çalışır.
 Giriş:  /cmd_vel (geometry_msgs/Twist)
         /roscar/komut (std_msgs/String): firmware'e ham komut, örn. "?" ya da "C 1 0 0 0 0 0"
 Çıkış:  /odom + tf odom->base_footprint, /joint_states, /imu,
+        (EKF kipinde: odom_konu:=odom_teker, tf_yayinla:=false, yaw_imu:=false; /odom ve TF'yi
+         robot_localization üretir, bkz. config/ekf.yaml)
         /vl53l0x/scan (LaserScan, VL53L0X'in tek mesafesi birkaç ışınlık dar koni olarak),
         /vl53l0x/range (Range), /roscar/durum (String, saniyede bir)
 
@@ -38,16 +40,27 @@ class RoscarKopru(Node):
         self.otomatik = not self.esp_ip                 # IP yayından bulunduysa, susunca yeniden ara
         self.sessiz = 0
         self.son_ham = None
-        self.tik_tur = p("tik_tur", 330.0).value        # teker bir turda enkoder tiki (half-quad)
-        self.teker_r = p("teker_r", 0.017).value
-        self.iz = p("iz", 0.083).value                  # iki teker arası (m)
+        # Varsayılanlar 2026-12-15 kalibrasyonundan (roscar_v2/KALIBRASYON.md)
+        self.tik_tur = p("tik_tur", 858.9).value        # teker bir turda enkoder tiki (ölçüldü)
+        self.teker_r = p("teker_r", 0.01625).value      # teker yarıçapı (Ø32,5 mm)
+        self.iz = p("iz", 0.0851).value                 # etkin iz genişliği (m), dönüş kaymasıyla
         self.maks_v = p("maks_v", 0.25).value
         self.maks_w = p("maks_w", 3.0).value
         self.ivme = p("ivme", 0.6).value                # m/s² (teker başına)
         self.yaw_imu = p("yaw_imu", True).value         # yaw IMU'dan (false: enkoderden)
-        # Gyro ölçek düzeltmesi: gerçek açı / IMU'nun ölçtüğü açı (1.0 = düzeltme yok).
-        # Yaw artışı ve açısal hız (gz) bununla çarpılır.
-        self.imu_olcek = p("imu_olcek", 1.0).value
+        # Gyro ölçek ve işaret düzeltmesi: gerçek açı / IMU'nun ölçtüğü açı (1.0 = düzeltme yok).
+        # Yaw artışı ve açısal hız (gz) bununla çarpılır. Bu araçta gyro Z ters ve %2,2 eksik
+        # ölçüyor (elle 5 tur: IMU −1760,9°) -> −1.022.
+        self.imu_olcek = p("imu_olcek", -1.022).value
+        # EKF (robot_localization) ile kullanım: odometri başka konuya, TF'yi EKF yayınlar.
+        self.odom_konu = p("odom_konu", "odom").value
+        self.tf_yayinla = p("tf_yayinla", True).value
+        # Ölçüm varyansları (EKF ağırlıkları için): teker ileri hızı, teker açısal hızı
+        # (dönüşte kayma var: büyük), gyro açısal hızı (durağan gürültü σ≈0,002 rad/s).
+        self.kov_vx = p("kov_vx", 1e-4).value
+        self.kov_wz_teker = p("kov_wz_teker", 0.02).value
+        self.kov_wz_imu = p("kov_wz_imu", 2e-5).value
+        self.kov_yaw_imu = p("kov_yaw_imu", 1e-4).value  # /imu yönü (araçta tümlenmiş gyro)
         self.menzil_maks = p("menzil_maks", 1.2).value  # VL53L0X varsayılan kipte güvenilir menzil
         self.isin_sayisi = p("isin_sayisi", 3).value
         self.isin_acisi = p("isin_acisi", 0.17).value   # koninin toplam açısı (rad)
@@ -64,7 +77,7 @@ class RoscarKopru(Node):
         self.yayin.bind(("", PORT_YAYIN))
         self.yayin.setblocking(False)
 
-        self.odom_pub = self.create_publisher(Odometry, "odom", 10)
+        self.odom_pub = self.create_publisher(Odometry, self.odom_konu, 10)
         self.js_pub = self.create_publisher(JointState, "joint_states", 10)
         self.imu_pub = self.create_publisher(Imu, "imu", 10)
         self.scan_pub = self.create_publisher(LaserScan, "vl53l0x/scan", 10)
@@ -81,6 +94,9 @@ class RoscarKopru(Node):
         self.once = None                                # (encL, encR, yaw_imu)
         self.son_rseq = None
         self.son_paket = None
+        self.son_ms = None                              # firmware zaman damgası (ms)
+        self.imu_yaw = 0.0                              # IMU'dan tümlenmiş yaw (ZUPT'lu)
+        self.durgun_say = 0
         self.paket_say = 0
         self.son = {}
         self.ters_say = 0
@@ -167,7 +183,7 @@ class RoscarKopru(Node):
     def telemetri(self, metin):
         try:
             _, ms, el, er, yaw_i, gz, mm, rseq, vbat, pl, pr, imu_ok, tof_ok = metin.split(",")
-            el, er, rseq = int(el), int(er), int(rseq)
+            ms, el, er, rseq = int(ms), int(el), int(er), int(rseq)
             if self.taraf_takas:
                 el, er, pl, pr = er, el, pr, pl
             yaw_i, gz, mm = float(yaw_i), float(gz) * self.imu_olcek, int(mm)
@@ -185,11 +201,29 @@ class RoscarKopru(Node):
         dl, dr = (el - self.once[0]) * m_tik, (er - self.once[1]) * m_tik
         dyaw_enk = (dr - dl) / self.iz
         dyaw_imu = aci_farki(yaw_i, self.once[2]) * self.imu_olcek
+        # dt firmware saatinden: WiFi paketleri yığılarak gelse de hız doğru kalır
         dt = 0.02
-        if self.son_paket is not None:
+        if self.son_ms is not None and 0 < ms - self.son_ms < 500:
+            dt = (ms - self.son_ms) * 1e-3
+        elif self.son_paket is not None:
             dt = max(1e-3, (simdi - self.son_paket).nanoseconds * 1e-9)
+        self.son_ms = ms
         self.son_paket = simdi
+        teker_durgun = (el, er) == self.once[:2]
         self.once = (el, er, yaw_i)
+
+        # Durağanlık (ZUPT): tekerler kıpırdamıyor ve hareket komutu yoksa gyro'nun kalan
+        # sapması yaw'a eklenmez (dururken yön kaymasın).
+        ham_yeni = self.son_ham is not None and (simdi - self.son_ham).nanoseconds < 5e8
+        komut_yok = self.v == 0.0 and self.w == 0.0 and not ham_yeni
+        self.durgun_say = self.durgun_say + 1 if (teker_durgun and komut_yok) else 0
+        durgun = self.durgun_say >= 10                  # ~0,2 s
+        if durgun:
+            dyaw_imu, gz = 0.0, 0.0
+        # IMU yaw'ı firmware'in 208 Hz tümlevinden (WiFi gecikmesinden etkilenmez)
+        if imu_ok:
+            self.imu_yaw = aci_farki(self.imu_yaw + dyaw_imu, 0.0)
+
         if abs(dl) > 0.05 or abs(dr) > 0.05:   # bozuk paket / enkoder sıçraması
             return
 
@@ -210,13 +244,14 @@ class RoscarKopru(Node):
         damga = simdi.to_msg()
         q = (0.0, 0.0, math.sin(self.yaw / 2), math.cos(self.yaw / 2))
 
-        t = TransformStamped()
-        t.header.stamp = damga
-        t.header.frame_id, t.child_frame_id = "odom", "base_footprint"
-        t.transform.translation.x, t.transform.translation.y = self.x, self.y
-        (t.transform.rotation.x, t.transform.rotation.y,
-         t.transform.rotation.z, t.transform.rotation.w) = q
-        self.tf.sendTransform(t)
+        if self.tf_yayinla:
+            t = TransformStamped()
+            t.header.stamp = damga
+            t.header.frame_id, t.child_frame_id = "odom", "base_footprint"
+            t.transform.translation.x, t.transform.translation.y = self.x, self.y
+            (t.transform.rotation.x, t.transform.rotation.y,
+             t.transform.rotation.z, t.transform.rotation.w) = q
+            self.tf.sendTransform(t)
 
         o = Odometry()
         o.header.stamp = damga
@@ -226,6 +261,15 @@ class RoscarKopru(Node):
          o.pose.pose.orientation.z, o.pose.pose.orientation.w) = q
         o.twist.twist.linear.x = d / dt
         o.twist.twist.angular.z = gz if (self.yaw_imu and imu_ok) else dyaw_enk / dt
+        kp = o.pose.covariance                 # 6x6 (x y z rx ry rz), satır düzeni
+        kp[0] = kp[7] = 1e-3
+        kp[14] = kp[21] = kp[28] = 1e6
+        kp[35] = 1e-2
+        kt = o.twist.covariance
+        kt[0] = self.kov_vx
+        kt[7] = 1e-6                           # yana hız: diferansiyel sürüşte 0
+        kt[14] = kt[21] = kt[28] = 1e6
+        kt[35] = self.kov_wz_imu if (self.yaw_imu and imu_ok) else self.kov_wz_teker
         self.odom_pub.publish(o)
 
         js = JointState()
@@ -238,8 +282,12 @@ class RoscarKopru(Node):
             i = Imu()
             i.header.stamp = damga
             i.header.frame_id = "imu_link"
-            i.orientation.z, i.orientation.w = q[2], q[3]
+            i.orientation.z, i.orientation.w = math.sin(self.imu_yaw / 2), math.cos(self.imu_yaw / 2)
             i.angular_velocity.z = gz
+            i.orientation_covariance[0] = i.orientation_covariance[4] = 1e6
+            i.orientation_covariance[8] = self.kov_yaw_imu
+            i.angular_velocity_covariance[0] = i.angular_velocity_covariance[4] = 1e6
+            i.angular_velocity_covariance[8] = self.kov_wz_imu
             i.linear_acceleration_covariance[0] = -1.0
             self.imu_pub.publish(i)
 

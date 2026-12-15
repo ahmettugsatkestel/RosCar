@@ -3,10 +3,12 @@
   RosCar v2 — Gazebo Harmonic simülasyon modeli.
   Ölçüler roscar_v2/TASARIM.md §4'ten. ROS ekseni: x ileri, y sola, z yukarı.
   (TASARIM'da X sağa, Y ileri; bu yüzden kasa ağları -90° döndürülür.)
-  Sensörler: yalnız ön VL53L0X (+ karttaki LSM6DS3 IMU).
+  Sensörler: ön VL53L0X, isteğe bağlı sol/sağ VL53L0X (yan_tof:=true), OV2640 kamera,
+  karttaki LSM6DS3 IMU.
 -->
 <robot name="roscar" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+  <xacro:arg name="yan_tof" default="true"/>
   <xacro:property name="pkg" value="$(find roscar_sim)"/>
   <xacro:property name="teker_r" value="0.017"/>      <!-- 34 mm teker -->
   <xacro:property name="teker_w" value="0.008"/>
@@ -108,6 +110,45 @@
     <parent link="base_link"/><child link="tof_on_link"/>
     <origin xyz="0.0525 0 0.047"/>
   </joint>
+
+  <!-- ===== yan VL53L0X'ler (TASARIM §4): kapağın yan duvarlarının dışında, merkez TASARIM Y 18 mm
+       (ROS x = 0,018), yerden 52 mm; sol J7 (XSHUT GPIO40), sağ J8 (XSHUT GPIO39) ===== -->
+  <xacro:macro name="tof" params="ad x y z yaw">
+    <link name="tof_${ad}_link">
+      <visual>
+        <origin xyz="-0.0015 0 0"/>
+        <geometry><box size="0.003 0.0105 0.025"/></geometry>
+        <material name="mor"/>
+      </visual>
+    </link>
+    <joint name="tof_${ad}_joint" type="fixed">
+      <parent link="base_link"/><child link="tof_${ad}_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}"/>
+    </joint>
+    <gazebo reference="tof_${ad}_link">
+      <sensor name="vl53l0x_${ad}" type="gpu_lidar">
+        <topic>vl53l0x_${ad}/scan</topic>
+        <gz_frame_id>tof_${ad}_link</gz_frame_id>
+        <update_rate>30</update_rate>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <lidar>
+          <scan>
+            <horizontal><samples>9</samples><resolution>1</resolution>
+              <min_angle>-0.2182</min_angle><max_angle>0.2182</max_angle></horizontal>
+            <vertical><samples>1</samples><resolution>1</resolution>
+              <min_angle>0</min_angle><max_angle>0</max_angle></vertical>
+          </scan>
+          <range><min>0.03</min><max>2.0</max><resolution>0.001</resolution></range>
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:if value="$(arg yan_tof)">
+    <xacro:tof ad="sol" x="0.018" y="0.0525" z="0.052" yaw="1.5708"/>
+    <xacro:tof ad="sag" x="0.018" y="-0.0525" z="0.052" yaw="-1.5708"/>
+  </xacro:if>
 
   <!-- ===== ESP32-S3-CAM (OV2640): lens kapağın ön duvarından 0,6 mm dışarıda,
        TASARIM X 2,85 mm (ROS y = -0,00285), yerden 65,75 mm ===== -->

@@ -82,6 +82,40 @@ Visualization Manager:
         Value: /vl53l0x/range
       Color: 0; 200; 255
       Alpha: 0.35
+    - Class: rviz_default_plugins/LaserScan
+      Name: VL53L0X sol isinlari
+      Enabled: true
+      Topic:
+        Value: /vl53l0x_sol/scan
+        Reliability Policy: Best Effort
+      Style: Spheres
+      Size (m): 0.012
+      Color Transformer: FlatColor
+      Color: 255; 140; 0
+    - Class: rviz_default_plugins/Range
+      Name: VL53L0X sol mesafe
+      Enabled: true
+      Topic:
+        Value: /vl53l0x_sol/range
+      Color: 255; 200; 0
+      Alpha: 0.35
+    - Class: rviz_default_plugins/LaserScan
+      Name: VL53L0X sag isinlari
+      Enabled: true
+      Topic:
+        Value: /vl53l0x_sag/scan
+        Reliability Policy: Best Effort
+      Style: Spheres
+      Size (m): 0.012
+      Color Transformer: FlatColor
+      Color: 255; 140; 0
+    - Class: rviz_default_plugins/Range
+      Name: VL53L0X sag mesafe
+      Enabled: true
+      Topic:
+        Value: /vl53l0x_sag/range
+      Color: 255; 200; 0
+      Alpha: 0.35
     - Class: rviz_default_plugins/MarkerArray
       Name: Bulunan sekiller
       Enabled: true

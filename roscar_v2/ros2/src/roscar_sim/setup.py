@@ -38,6 +38,9 @@ setup(
             "haritalama = roscar_sim.haritalama:main",
             "tepe_goruntu = roscar_sim.tepe_goruntu:main",
             "sekil_bul = roscar_sim.sekil_bul:main",
+            "roscar_kopru = roscar_sim.roscar_kopru:main",
+            "don_kesfet = roscar_sim.don_kesfet:main",
+            "roscar_klavye = roscar_sim.roscar_klavye:main",
         ],
     },
 )
