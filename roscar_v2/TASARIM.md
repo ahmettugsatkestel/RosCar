@@ -167,6 +167,7 @@ araçta **yalnız ön VL53L0X**, 1 m × 1 m labirent, RViz'de görmek, ROS 2 MCP
 - Model ölçüleri §4'ten: teker Ø34 / aralık 83 mm, sarhoş tekerler x = ±39,5 mm (bilye 0,5 mm yukarıda), VL53L0X ön duvarın dışında yerden 47 mm, IMU (0,0). Kasa ve kapak görünümü `cad/stl` STL'lerinden.
 - Labirent: 4 × 4 hücre, 25 cm koridor, 12 mm × 10 cm duvar (`araclar/labirent_uret.py`).
 - `kesif:=true`: tek ön sensörle dur-dön-bak + sol el kuralı (§5'teki "dur-dön-bak" kipi).
+- 2026-12-03'ten sonra varsayılan: üç VL53L0X (ön + sol J7 + sağ J8, yerleri §4'teki gibi). Keşif her hücrede üç sensörü birden okur (dönmeden), `yan_tof:=false` ile tek sensörlü dur-dön-bak kipine döner (gerçek araçta yan sensör bulunamazsa olacağı gibi).
 - ROS 2 MCP: `ros-mcp` (pip, ayrı sanal ortam `~/.local/share/ros-mcp-venv`), rosbridge `ws://localhost:9090` launch ile açılır.
 
 Çalıştırma: `cd roscar_v2/ros2 && colcon build --symlink-install && source install/setup.bash && ros2 launch roscar_sim sim.launch.py`
@@ -179,3 +180,5 @@ araçta **yalnız ön VL53L0X**, 1 m × 1 m labirent, RViz'de görmek, ROS 2 MCP
 - 2026-12-03: Haritalama eklendi (`haritalama.py`): yalnız ön VL53L0X ile doluluk haritası + hücre duvar haritası. Konum IMU jiroskobu + teker yolu + duvara ortalama ile (`kesif.py`). `tam_kesif:=true` ile bütün labirent gezildi, 40/40 kenar doğru. Tepe kamerası eklendi (`/tepe_kamera`, `tepe_goruntu`).
 - 2026-12-03: Yol planlama eklendi (`kesif.py`): hücre duvar haritasında BFS, RViz '2D Goal Pose' ile hedef, `/plan`. `planla:=true` kayıtlı haritayla çalışır. Üç rota denendi, hepsi en kısa yol, hedefe 1,1–1,4 cm.
 - 2026-12-03: Kamera ile şekil bulma eklendi: duvarlarda 5 renkli şekil (kare/daire/üçgen), araçta OV2640 kamera modeli (`/kamera/image`), `sekil_bul.py` (OpenCV renk + şekil, piksel yüksekliğinden uzaklık, haritaya yerleştirme; gerçek araçta TinyML/FOMO). Tam keşifte beşi de bulundu, konum hatası 0,2–0,9 cm, yanlış tespit yok.
+- 2026-12-03: Yapılanlar `8521f3b` ile bu dala commit edildi (yalnız yerel, push yok). Şekil koşusunun çıktıları `ros2/src/roscar_sim/belgeler/`e kaydedildi.
+- 2026-12-03: Üç VL53L0X ile anlık haritalarken nesne arama. Simülasyon modeline sol/sağ VL53L0X eklendi (§4 yerleri). Labirente tek 3B nesne kondu: 6 cm kırmızı küp, merkeze en yakın çıkmaz hücrede (2, 2). Keşif üç sensörü birden okuyor; duvar ile açık arasında bir okuma olunca o yöne dönüp kameraya baktırıyor. Kamera küpü bulunca robot duruyor. Sonuç: 12. hücrede durdu, küp 1,0 cm hatayla bulundu, harita 38/40 kenar (hepsi doğru). Eski 5 levhalı labirent `labirent_1m_levha`.

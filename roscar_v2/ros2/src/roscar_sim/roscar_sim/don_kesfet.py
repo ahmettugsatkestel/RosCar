@@ -31,7 +31,7 @@ class DonKesfet(Node):
         self.tarama_w = p("tarama_w", 0.7).value     # rad/s: 30 Hz ölçümle ~1,3° aralık
         self.donus_w = p("donus_w", 1.2).value
         self.ileri_v = p("ileri_v", 0.10).value
-        self.adim = p("adim", 0.40).value            # bir taramadan sonra gidilecek en uzun yol
+        self.adim = p("adim", 0.30).value            # bir taramadan sonra gidilecek en uzun yol (m)
         self.dur_mesafe = p("dur_mesafe", 0.15).value
         self.guvenli = p("guvenli", 0.30).value
         self.menzil = p("menzil", 1.2).value

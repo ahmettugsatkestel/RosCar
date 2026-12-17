@@ -26,6 +26,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--n", type=int, default=4)
 ap.add_argument("--tohum", type=int, default=7)
 ap.add_argument("--ad", default="labirent_1m")
+ap.add_argument("--nesne", choices=["kup", "levha"], default="kup",
+                help="kup: ortaya yakın tek kırmızı küp (aranan nesne); levha: duvarlarda 5 renkli şekil")
 a = ap.parse_args()
 N = a.n
 ADIM = KENAR / N
@@ -87,7 +89,25 @@ def duvar_var(i, j, taraf):
     return i == 0 or dikey[i - 1][j]
 
 
+# --- aranan 3B nesne: 6 cm kırmızı küp, yerde, labirent merkezine en yakın çıkmaz hücrenin ortasında
+# (koridoru kapatmasın diye çıkmaz hücre seçilir)
+KUP_BOY = 0.06
+
+
+def cikmaz_mi(i, j):
+    return sum(duvar_var(i, j, t) for t in "KGDB") == 3
+
+
 sekiller = []
+if a.nesne == "kup":
+    adaylar = sorted(((i, j) for i in range(N) for j in range(N)
+                      if cikmaz_mi(i, j) and (i, j) not in ((0, 0), (N - 1, N - 1))),
+                     key=lambda h: math.hypot(o + (h[0] + 0.5) * ADIM, o + (h[1] + 0.5) * ADIM))
+    i, j = adaylar[0]
+    sekiller.append({"renk": "kirmizi", "sekil": "kare", "tip": "kup", "hucre": [i, j], "duvar": "-",
+                     "x": round(o + (i + 0.5) * ADIM, 4), "y": round(o + (j + 0.5) * ADIM, 4),
+                     "z": KUP_BOY / 2, "yon": 0.0})
+    SEKIL_LISTESI = []
 for renk, sekil, i, j, taraf in SEKIL_LISTESI:
     if not duvar_var(i, j, taraf):
         print(f"uyarı: ({i},{j}) {taraf} tarafında duvar yok, {renk} {sekil} konmadı")
@@ -117,6 +137,13 @@ def sekil_sdf(k, s):
     r, g, bb = RENKLER[s["renk"]]
     mat = f"<material><ambient>{r} {g} {bb} 1</ambient><diffuse>{r} {g} {bb} 1</diffuse></material>"
     h = SEKIL_BOY / 2
+    if s.get("tip") == "kup":
+        geo = f"<box><size>{KUP_BOY} {KUP_BOY} {KUP_BOY}</size></box>"
+        return f"""      <link name="nesne_{k}_kirmizi_kup">
+        <pose>{s['x']} {s['y']} {s['z']} 0 0 0</pose>
+        <collision name="c"><geometry>{geo}</geometry></collision>
+        <visual name="v"><geometry>{geo}</geometry>{mat}</visual>
+      </link>"""
     if s["sekil"] == "kare":
         geo = f"<box><size>0.002 {SEKIL_BOY} {SEKIL_BOY}</size></box>"
         vpoz = "0 0 0 0 0 0"
@@ -205,7 +232,7 @@ with open(os.path.join(kok, "worlds", a.ad + ".sdf"), "w") as f:
     f.write(sdf)
 with open(os.path.join(kok, "config", a.ad + ".json"), "w") as f:
     json.dump({"n": N, "tohum": a.tohum, "adim": ADIM, "kalinlik": KALINLIK, "yukseklik": YUKSEKLIK,
-               "baslangic": [bx, by, byaw], "hedef": [hx, hy],
+               "baslangic": [bx, by, byaw], "hedef": [hx, hy], "nesne": a.nesne,
                "duvarlar": [list(d) for d in duvarlar],
                "sekiller": sekiller}, f, indent=1)
 
@@ -222,5 +249,6 @@ for j in range(N - 1, -1, -1):
     print(satir)
 print("+" + "---+" * N)
 for s in sekiller:
-    print(f"  {s['renk']} {s['sekil']}: hücre {tuple(s['hucre'])} {s['duvar']} duvarı ({s['x']}, {s['y']})")
+    yer = "küp, hücre ortası" if s.get("tip") == "kup" else f"{s['duvar']} duvarı"
+    print(f"  {s['renk']} {s['sekil']}: hücre {tuple(s['hucre'])} {yer} ({s['x']}, {s['y']})")
 print(f"{len(duvarlar)} duvar, {len(sekiller)} şekil, başlangıç ({bx:.3f}, {by:.3f}) yaw {math.degrees(byaw):.0f}°")

@@ -109,7 +109,8 @@ def kur(context):
                           "hucre_haritasi": False, "taramalar": ["vl53l0x/scan"],
                           "cikti": "~/.ros/roscar_gercek_harita.json"}]),
         Node(package="roscar_sim", executable="don_kesfet", output="screen",
-             parameters=[{"aktif": kesif}]),
+             parameters=[{"aktif": kesif, "adim": float(arg("kesif_adim") or 0.30),
+                          "dur_mesafe": 0.06, "guvenli": 0.15, "tarama_w": 0.4}]),
     ]
 
 
@@ -119,6 +120,8 @@ def generate_launch_description():
                               description="boş: aracın 8889 yayınından bul"),
         DeclareLaunchArgument("labirent", default_value="",
                               description="ör. labirent_1m: labirent keşfi (config/<ad>.json)"),
+        DeclareLaunchArgument("kesif_adim", default_value="0.30",
+                              description="serbest keşif: iki tarama arası en uzun yol (m)"),
         DeclareLaunchArgument("adim", default_value="", description="labirent hücre boyu (m), ör. 0.18"),
         DeclareLaunchArgument("n", default_value="", description="labirent bir kenardaki hücre sayısı"),
         DeclareLaunchArgument("kalinlik", default_value="", description="duvar kalınlığı (m)"),

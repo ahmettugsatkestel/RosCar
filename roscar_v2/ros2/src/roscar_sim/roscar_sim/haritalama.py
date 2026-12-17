@@ -1,4 +1,4 @@
-"""Tek ön VL53L0X ile haritalama.
+"""VL53L0X'lerle (ön; varsa sol ve sağ) anlık haritalama.
 
 İki katman üretir:
 1. /map (nav_msgs/OccupancyGrid, 1 cm): VL53L0X'in her ışını robotun o anki konumundan
@@ -57,10 +57,13 @@ class Haritalama(Node):
         self.hucre_pub = self.create_publisher(MarkerArray, "harita_hucreler", kalici)
         self.nokta_pub = self.create_publisher(MarkerArray, "harita_noktalar", kalici)
         self.bekleyen = []
-        self.create_subscription(LaserScan, "vl53l0x/scan", self.tarama, qos_profile_sensor_data)
+        # her VL53L0X kendi çerçevesiyle gelir (tof_on_link, tof_sol_link, tof_sag_link)
+        for konu in p("taramalar", ["vl53l0x/scan"]).value:
+            self.create_subscription(LaserScan, konu, self.tarama, qos_profile_sensor_data)
         self.create_timer(0.05, self.bekleyenleri_isle)
         self.create_timer(0.5, self.yayinla)
-        self.create_timer(2.0, self.hucreleri_cikar)
+        if p("hucre_haritasi", True).value:      # labirent hücre kenarları (gerçek araçta kapalı)
+            self.create_timer(2.0, self.hucreleri_cikar)
         self.son_ozet = None
         self.get_logger().info(
             f"Haritalama: {self.boy}x{self.boy} hücre, {self.cozunurluk * 100:.0f} cm, "

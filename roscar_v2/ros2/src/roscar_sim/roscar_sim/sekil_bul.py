@@ -15,10 +15,17 @@ Akış:
    En az 5 kez görülen şekil "bulundu" sayılır. Aynı renkten iki şekil 10 cm'den yakınsa
    (ör. kare yandan bakınca bir kez üçgen sanılmış) çok daha sık görülen kalır.
 
+Aranan nesne (hedef_nesne, ör. "kirmizi_kare"): bulunduğu an (en_az_gorulme kez görülünce)
+/nesne_bulundu (geometry_msgs/PointStamped, map) bir kez yayınlanır; kesif düğümü bunu alınca durur.
+3B küpte (kup:=true) görülen yüz küpün ön yüzüdür; haritaya küpün merkezi (yarım boy ileri) yazılır.
+Küp yandan bakınca iki yüzü birden görünür: kontur 4–6 köşeli, sınırlayan dikdörtgeni neredeyse
+doldurur (doluluk > 0,85). Daire 0,79, üçgen 0,5 doldurur; ayrım buna göre yapılır.
+
 Çıkışlar:
   /kamera/tespitler  std_msgs/String (JSON, FOMO benzeri: etiket, cx, cy, gen, yuk — 0..1)
   /kamera/isaretli   sensor_msgs/Image (bulunan şekiller çerçeveli)
   /sekiller          visualization_msgs/MarkerArray (haritadaki şekiller, map)
+  /nesne_bulundu     geometry_msgs/PointStamped (aranan nesne, bir kez)
   ~/.ros/roscar_sekiller.json
 """
 import json
@@ -28,7 +35,7 @@ import os
 import cv2
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Point
+from geometry_msgs.msg import Point, PointStamped
 from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -61,6 +68,10 @@ class SekilBul(Node):
         self.en_uzak = p("en_uzak", 0.9).value          # bundan uzak tespitleri haritaya koyma
         self.en_az_gorulme = p("en_az_gorulme", 5).value
         self.cikti = os.path.expanduser(p("cikti", "~/.ros/roscar_sekiller.json").value)
+        self.hedef_nesne = p("hedef_nesne", "").value   # ör. "kirmizi_kare"; boş = arama yok
+        self.kup = p("kup", False).value                # şekiller 3B küp mü (yerde)
+        self.nesne_pub = self.create_publisher(
+            PointStamped, "nesne_bulundu", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.kayitlar = []    # {renk, sekil, x, y, n}
         self.tf = Buffer()
         TransformListener(self.tf, self)
@@ -95,7 +106,11 @@ class SekilBul(Node):
                 cevre = cv2.arcLength(k, True)
                 yakla = cv2.approxPolyDP(k, 0.045 * cevre, True)
                 yuvarlak = 4 * math.pi * alan / (cevre * cevre)
-                if len(yakla) == 3:
+                (_, _), (rw, rh), _ = cv2.minAreaRect(k)
+                doluluk = alan / max(rw * rh, 1.0)
+                if 4 <= len(yakla) <= 6 and doluluk > 0.85:
+                    sekil = "kare"
+                elif len(yakla) == 3:
                     sekil = "ucgen"
                 elif len(yakla) == 4 and yuvarlak < 0.82:
                     sekil = "kare"
@@ -151,6 +166,8 @@ class SekilBul(Node):
             derinlik = f * self.boy / max(t["h"], 1)
             if derinlik > self.en_uzak:
                 continue
+            if self.kup:
+                derinlik += self.boy / 2                     # ön yüzden küp merkezine
             yanal = -derinlik * (t["cx"] - W / 2) / f      # sola pozitif
             x = kx + derinlik * math.cos(yaw) - yanal * math.sin(yaw)
             y = ky + derinlik * math.sin(yaw) + yanal * math.cos(yaw)
@@ -164,12 +181,22 @@ class SekilBul(Node):
                     if k["n"] == self.en_az_gorulme:
                         self.get_logger().info(
                             f"BULUNDU: {k['renk']} {k['sekil']} ({k['x']:.3f}, {k['y']:.3f})")
+                        if f"{k['renk']}_{k['sekil']}" == self.hedef_nesne:
+                            self.nesne_bildir(k)
                     break
             else:
                 self.kayitlar.append({"renk": t["renk"], "sekil": t["sekil"], "x": x, "y": y, "n": 1})
             degisti = True
         if degisti:
             self.yayinla()
+
+    def nesne_bildir(self, k):
+        m = PointStamped()
+        m.header.frame_id = "map"
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.point.x, m.point.y = k["x"], k["y"]
+        self.nesne_pub.publish(m)
+        self.get_logger().info(f"ARANAN NESNE BULUNDU: {self.hedef_nesne} ({k['x']:.3f}, {k['y']:.3f})")
 
     def yayinla(self):
         bulunan = [k for k in self.kayitlar if k["n"] >= self.en_az_gorulme and not any(
@@ -187,7 +214,11 @@ class SekilBul(Node):
             m.pose.position.x, m.pose.position.y, m.pose.position.z = k["x"], k["y"], 0.13
             m.pose.orientation.w = 1.0
             m.color.r, m.color.g, m.color.b, m.color.a = r, g, b, 1.0
-            if k["sekil"] == "kare":
+            if self.kup and k["sekil"] == "kare":
+                m.type = Marker.CUBE
+                m.pose.position.z = self.boy / 2
+                m.scale.x = m.scale.y = m.scale.z = self.boy
+            elif k["sekil"] == "kare":
                 m.type = Marker.CUBE
                 m.scale.x = m.scale.y = 0.05
                 m.scale.z = 0.01

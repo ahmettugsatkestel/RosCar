@@ -130,25 +130,10 @@
         <visual name="v"><geometry><box><size>0.2620 0.0120 0.1</size></box></geometry>
           <material><ambient>0.92 0.92 0.88 1</ambient><diffuse>0.92 0.92 0.88 1</diffuse></material></visual>
       </link>
-      <link name="sekil_0_kirmizi_kare">
-        <pose>-0.375 0.4925 0.066 0 0 -1.5708</pose>
-        <visual name="v"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.002 0.06 0.06</size></box></geometry><material><ambient>0.85 0.1 0.1 1</ambient><diffuse>0.85 0.1 0.1 1</diffuse></material></visual>
-      </link>
-      <link name="sekil_1_mavi_daire">
-        <pose>0.4925 -0.375 0.066 0 0 3.1416</pose>
-        <visual name="v"><pose>0 0 0 0 1.5708 0</pose><geometry><cylinder><radius>0.03</radius><length>0.002</length></cylinder></geometry><material><ambient>0.1 0.25 0.9 1</ambient><diffuse>0.1 0.25 0.9 1</diffuse></material></visual>
-      </link>
-      <link name="sekil_2_sari_ucgen">
-        <pose>-0.2425 0.125 0.066 0 0 0.0000</pose>
-        <visual name="v"><pose>0 0 -0.001 0 1.5708 0</pose><geometry><polyline><point>-0.03 0</point><point>0.03 0.0346</point><point>0.03 -0.0346</point><height>0.002</height></polyline></geometry><material><ambient>0.95 0.85 0.1 1</ambient><diffuse>0.95 0.85 0.1 1</diffuse></material></visual>
-      </link>
-      <link name="sekil_3_mor_ucgen">
-        <pose>0.0075 -0.125 0.066 0 0 0.0000</pose>
-        <visual name="v"><pose>0 0 -0.001 0 1.5708 0</pose><geometry><polyline><point>-0.03 0</point><point>0.03 0.0346</point><point>0.03 -0.0346</point><height>0.002</height></polyline></geometry><material><ambient>0.55 0.15 0.75 1</ambient><diffuse>0.55 0.15 0.75 1</diffuse></material></visual>
-      </link>
-      <link name="sekil_4_mavi_kare">
-        <pose>0.4925 0.375 0.066 0 0 3.1416</pose>
-        <visual name="v"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.002 0.06 0.06</size></box></geometry><material><ambient>0.1 0.25 0.9 1</ambient><diffuse>0.1 0.25 0.9 1</diffuse></material></visual>
+      <link name="nesne_0_kirmizi_kup">
+        <pose>0.125 0.125 0.03 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.06 0.06 0.06</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.06 0.06 0.06</size></box></geometry><material><ambient>0.85 0.1 0.1 1</ambient><diffuse>0.85 0.1 0.1 1</diffuse></material></visual>
       </link>
       <link name="hedef">
         <pose>0.3750 0.3750 0.0005 0 0 0</pose>

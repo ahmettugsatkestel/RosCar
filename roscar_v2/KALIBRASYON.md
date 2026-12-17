@@ -73,9 +73,20 @@ EKF 357,0°; dönüş boyunca fark ≤ 1,7°.
   Araçta tümlenen yaw'a geçildi.
 - Bilinen sınır: ZUPT yüzünden araç elle (tekerler dönmeden) çevrilirse EKF bunu görmez.
 
+### Kapalı rota testi (EKF ile)
+
+`araclar/geri_donus_testi.py --rota kare`: 60 ileri → sağ → 60 → sağ → 85 → sağ → 60 → sağ → 25
+(toplam 2,90 m, 4 × 90° dönüş, ~60 s).
+
+| | İleri/geri | Yön |
+|---|---|---|
+| Odometri (EKF) | 0,8 mm geride | 0,00° |
+| Gerçek (bantla) | **2,6 mm geride** | sağ ön köşe 0,5 mm geride → **≈1,4°** sağa |
+
+→ 2,9 m'lik turda gerçek konum hatası ≈ 3 mm, yön hatası ≈ 1,4°.
+
 ### Açık konular
 
 - Araç iki kez WiFi'dan düştü (biri dururken). Güç kaynağı / pil kontrol edilmeli.
 - Geri dönüş testi (`araclar/geri_donus_testi.py`): odometriye göre 1,8 mm / 0,3° ile döndü; gerçek kayma düzgün zeminde ölçülecek.
-- EKF'nin gerçek konum hatası düzgün zeminde geri dönüş testiyle ölçülecek.
 - Sırada: ToF kalibrasyonu, `slam_toolbox` (scan matching kapalı), Nav2.

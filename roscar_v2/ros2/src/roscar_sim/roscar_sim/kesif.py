@@ -1,8 +1,17 @@
-"""Tek ön VL53L0X ile labirent keşfi: "dur - dön - bak", sol el kuralı.
+"""VL53L0X'lerle labirent keşfi, sol el kuralı.
 
-Robotun yanlarında sensör olmadığı için her hücrede durur, sırayla sola / düz / sağa / geri
-döner, ön sensörle bakar; ilk açık yöne bir hücre ilerler. Mükemmel labirentte sol el
-kuralı hedefe ulaştırır.
+İki kip:
+- Üç sensör (yan_sensor:=true; ön + sol J7 + sağ J8): her hücrede durur, üç sensörü birden okur,
+  dönmeden sol / düz / sağ'ın açık olup olmadığını görür; ilk açık yöne döner, bir hücre ilerler.
+  Yan duvarlar ölçüldüğü için robotun yana kayması da her hücrede düzeltilir.
+- Tek ön sensör ("dur - dön - bak"): her hücrede sırayla sola / düz / sağa / geri döner, ön
+  sensörle bakar. Gerçek araçta yan sensörler bulunamazsa bu kipe geçilir (TASARIM §6).
+Mükemmel labirentte sol el kuralı bütün hücreleri dolaşır.
+
+Nesne arama (nesne_ara:=true): sekil_bul düğümü aranan nesneyi (ör. kırmızı küp) bulup
+/nesne_bulundu yayınlayınca robot olduğu yerde durur. Bulana kadar hedefte durmadan gezer.
+Bir VL53L0X duvar mesafesi ile açık eşiği arasında bir şey ölçerse (duvar değil, koridor da
+değil: hücre ortasında bir engel olabilir), robot o yöne dönüp kameraya baktırır, sonra geri döner.
 
 Konum (gerçek araçta da aynı yöntem):
 - Yön: IMU jiroskopu (z açısal hızı) toplanarak. Teker kayınca teker odometrisinin yönü
@@ -20,7 +29,8 @@ hücresine, haritalama düğümünün yazdığı hücre duvar haritasında (hari
 yolu bulur, /plan olarak yayınlar ve gider. Aynı yöndeki ardışık hücreler tek düz gidiş olur.
 Bilinmeyen kenarlar kapalı sayılır.
 
-Giriş:  /odom, /imu, /vl53l0x/range, /goal_pose
+Giriş:  /odom, /imu, /vl53l0x/range (+ /vl53l0x_sol/range, /vl53l0x_sag/range), /goal_pose,
+        /nesne_bulundu
 Çıkış:  /cmd_vel, /plan, tf map -> odom
 """
 import json
@@ -29,7 +39,7 @@ import os
 from collections import deque
 
 import rclpy
-from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
+from geometry_msgs.msg import PointStamped, PoseStamped, TransformStamped, Twist
 from nav_msgs.msg import Odometry, Path
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -64,6 +74,16 @@ class Kesif(Node):
         self.acik_esik = p("acik_esik", self.d_merkez + self.adim / 2).value
         self.harita_json = os.path.expanduser(p("harita_json", "~/.ros/roscar_harita.json").value)
         planla = p("planla", False).value
+        self.yan_sensor = p("yan_sensor", False).value
+        self.yan_x = p("yan_sensor_y", 0.0525).value     # yan VL53L0X'in merkezden yana uzaklığı
+        self.duvar_yuz = self.adim / 2 - kalinlik / 2    # hücre merkezinden duvar yüzüne
+        self.nesne_ara = p("nesne_ara", False).value
+        # önde duvar beklenen mesafeden bu kadar uzaksa (hücre ortasında 6,7 cm) engel duvar değildir,
+        # örneğin hücre ortasındaki nesne: ona yanaşılmaz, konum düzeltilmez
+        self.duvar_degil = p("duvar_degil", 0.05).value
+        self.oturt = True
+        self.bakilan = set()               # (hücre, yön): şüpheli okuma için kameraya bakıldı
+        self.yan = {"sol": (math.inf, 0.0), "sag": (math.inf, 0.0)}
         self.rota = []                     # [(yön, hücre sayısı), ...]
 
         # tahmin (map çerçevesi)
@@ -80,6 +100,14 @@ class Kesif(Node):
         self.create_subscription(Imu, "imu", self.imu_geldi, qos_profile_sensor_data)
         self.create_subscription(Range, "vl53l0x/range", self.menzil_geldi, 10)
         self.create_subscription(PoseStamped, "goal_pose", self.hedef_geldi, 10)
+        if self.yan_sensor:
+            for ad in ("sol", "sag"):
+                self.create_subscription(Range, f"vl53l0x_{ad}/range",
+                                         lambda r, ad=ad: self.yan_geldi(ad, r), 10)
+        if self.nesne_ara:
+            self.create_subscription(
+                PointStamped, "nesne_bulundu", self.nesne_geldi,
+                QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.plan_pub = self.create_publisher(
             Path, "plan", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
 
@@ -95,7 +123,8 @@ class Kesif(Node):
                                    "RViz'de '2D Goal Pose' ile hedef verin.")
         self.create_timer(0.02, self.dongu)
         self.get_logger().info(
-            f"Keşif başladı (dur-dön-bak, sol el). Ortada öne mesafe {self.d_merkez * 100:.1f} cm, "
+            f"Keşif başladı ({'üç VL53L0X' if self.yan_sensor else 'dur-dön-bak'}, sol el"
+            f"{', nesne aranıyor' if self.nesne_ara else ''}). Ortada öne mesafe {self.d_merkez * 100:.1f} cm, "
             f"açık eşiği {self.acik_esik * 100:.1f} cm")
 
     # ---------- algı ----------
@@ -131,6 +160,19 @@ class Kesif(Node):
         self.menzil = r.range
         self.menzil_t = self.simdi()
 
+    def yan_geldi(self, ad, r: Range):
+        self.yan[ad] = (r.range, self.simdi())
+
+    def nesne_geldi(self, m: PointStamped):
+        if self.durum == "nesne":
+            return
+        self.gonder()
+        self.durum = "nesne"
+        self.rota = []
+        self.get_logger().info(
+            f"NESNE BULUNDU, DURULDU: ({m.point.x:.3f}, {m.point.y:.3f}); robot ({self.x:.3f}, {self.y:.3f}), "
+            f"hücre {self.hucre_no(self.x, self.y)}, {len(self.gezilen)} hücre gezildi")
+
     # ---------- yardımcılar ----------
     def simdi(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -147,6 +189,7 @@ class Kesif(Node):
         self.cmd.publish(t)
 
     def git_durum(self, durum, sure=None):
+        self.oturt = True
         self.durum = durum
         self.zaman = self.simdi() + sure if sure else self.simdi()
 
@@ -157,6 +200,40 @@ class Kesif(Node):
             self.x = self.merkez(i)
         else:
             self.y = self.merkez(j)
+
+    def supheli_bak(self):
+        """Duvar ile açık arasında bir mesafe okunduysa o yöne kamerayla bakmaya başla."""
+        h = self.hucre_no(self.x, self.y)
+        for ad, aci, d in (("sol", math.pi / 2, self.yan["sol"][0]), ("ön", 0.0, self.menzil),
+                           ("sağ", -math.pi / 2, self.yan["sag"][0])):
+            yon = round(((self.yon + aci) % (2 * math.pi)) / (math.pi / 2)) % 4
+            if self.d_merkez + self.duvar_degil < d < self.acik_esik and (h, yon) not in self.bakilan:
+                self.bakilan.add((h, yon))
+                self.get_logger().info(f"{ad} {d:.2f} m: duvar değil, engel olabilir → kamerayla bak")
+                self.hedef_yon = self.yon + aci
+                self.git_durum("supheli_don")
+                return True
+        return False
+
+    def yana_oturt(self):
+        """Yan duvar(lar)a ölçülen mesafeyle robotun yana kaymasını düzelt (robot self.yon'a bakıyor)."""
+        lx, ly = -math.sin(self.yon), math.cos(self.yon)          # sola birim vektör
+        sapmalar = []
+        ds, dg = self.yan["sol"][0], self.yan["sag"][0]
+        beklenen = self.duvar_yuz - self.yan_x                   # ortadayken yan duvara mesafe
+        # yalnız duvara uyan okumalar: hücre ortasındaki bir nesne konumu bozmasın
+        if abs(ds - beklenen) < self.duvar_degil:
+            sapmalar.append(self.duvar_yuz - (ds + self.yan_x))   # merkezden sola
+        if abs(dg - beklenen) < self.duvar_degil:
+            sapmalar.append(-(self.duvar_yuz - (dg + self.yan_x)))
+        if not sapmalar:
+            return
+        sapma = sum(sapmalar) / len(sapmalar)
+        i, j = self.hucre_no(self.x, self.y)
+        if abs(lx) > 0.5:
+            self.x = self.merkez(i) + sapma * lx
+        else:
+            self.y = self.merkez(j) + sapma * ly
 
     def sonraki_aday(self):
         self.aday_i += 1
@@ -202,7 +279,7 @@ class Kesif(Node):
         return list(reversed(adimlar))
 
     def hedef_geldi(self, m: PoseStamped):
-        if self.durum not in ("hazir", "bitti"):
+        if self.durum not in ("hazir", "bitti", "nesne"):
             self.get_logger().warn("Robot meşgul (keşif ya da rota sürüyor), hedef yok sayıldı")
             return
         try:
@@ -260,12 +337,48 @@ class Kesif(Node):
         t = self.simdi()
 
         if self.durum == "bekle":
+            if self.son_odom is None:      # araçtan veri gelmeden başlama (gerçek araç)
+                return
             if self.zaman is None:
                 self.zaman = t
             if t >= self.zaman + 1.0:
-                self.aday_i = 0
-                self.hedef_yon = self.yon + self.adaylar[0]
-                self.git_durum("don")
+                self.bak_baslat()
+            return
+
+        if self.durum in ("supheli_don", "supheli_geri"):
+            e = aci_fark(self.hedef_yon, self.yaw)
+            if abs(e) < 0.015:
+                self.gonder()
+                if self.durum == "supheli_don":
+                    self.git_durum("supheli_bak", 1.5)     # kamera birkaç kare görsün
+                else:
+                    self.git_durum("yan_bak", 0.3)
+            else:
+                self.gonder(0.0, sinirla(4.0 * e, 2.0) if abs(e) > 0.05 else math.copysign(0.2, e))
+            return
+
+        if self.durum == "supheli_bak":
+            if t >= self.zaman:
+                self.hedef_yon = self.yon
+                self.git_durum("supheli_geri")
+            return
+
+        if self.durum == "yan_bak":                    # üç sensörü birden oku, dönmeden seç
+            if t < self.zaman or self.menzil_t < self.zaman or \
+                    min(self.yan["sol"][1], self.yan["sag"][1]) < self.zaman:
+                return
+            self.yana_oturt()
+            if self.nesne_ara and self.supheli_bak():
+                return
+            acik = {0: self.yan["sol"][0] > self.acik_esik,      # adaylar sırası: sol, düz, sağ, geri
+                    1: self.menzil > self.acik_esik,
+                    2: self.yan["sag"][0] > self.acik_esik}
+            self.aday_i = next((k for k in (0, 1, 2) if acik[k]), 3)
+            self.get_logger().info(
+                f"sol {self.yan['sol'][0]:.2f} / ön {self.menzil:.2f} / sağ {self.yan['sag'][0]:.2f} m → "
+                f"{['sola', 'düz', 'sağa', 'geri'][self.aday_i]}")
+            self.hedef_yon = self.yon + self.adaylar[self.aday_i]
+            self.git_durum("don")
             return
 
         if self.durum == "don":
@@ -291,9 +404,13 @@ class Kesif(Node):
 
         if self.durum == "ortala":                     # önde duvar: duvara d_merkez kal
             e = self.menzil - self.d_merkez
-            if abs(e) < 0.003 or t > self.zaman + 3.0:
+            if abs(e) > self.duvar_degil:              # duvar değil (ör. yerdeki nesne): ortalama
                 self.gonder()
-                self.eksene_oturt(self.hedef_yon)
+                self.oturt = False
+            if abs(e) < 0.003 or t > self.zaman + 3.0 or not self.oturt:
+                self.gonder()
+                if self.oturt:
+                    self.eksene_oturt(self.hedef_yon)
                 self.sonraki_aday()
             else:
                 hy = aci_fark(self.hedef_yon, self.yaw)
@@ -314,9 +431,13 @@ class Kesif(Node):
 
         if self.durum == "varis_ortala":
             e = self.menzil - self.d_merkez
-            if abs(e) < 0.003 or t > self.zaman + 3.0:
+            if abs(e) > self.duvar_degil:              # duvar değil (ör. yerdeki nesne): ortalama
                 self.gonder()
-                self.eksene_oturt(self.yon)
+                self.oturt = False
+            if abs(e) < 0.003 or t > self.zaman + 3.0 or not self.oturt:
+                self.gonder()
+                if self.oturt:
+                    self.eksene_oturt(self.yon)
                 self.varis()
             else:
                 self.gonder(sinirla(1.5 * e, 0.05), 3.0 * aci_fark(self.yon, self.yaw))
@@ -356,23 +477,29 @@ class Kesif(Node):
 
         if self.durum == "rota_ortala":
             e = self.menzil - self.d_merkez
-            if abs(e) < 0.003 or t > self.zaman + 3.0:
+            if abs(e) > self.duvar_degil:              # duvar değil (ör. yerdeki nesne): ortalama
                 self.gonder()
-                self.eksene_oturt(self.yon)
+                self.oturt = False
+            if abs(e) < 0.003 or t > self.zaman + 3.0 or not self.oturt:
+                self.gonder()
+                if self.oturt:
+                    self.eksene_oturt(self.yon)
                 self.parca_baslat()
             else:
                 self.gonder(sinirla(1.5 * e, 0.05), 3.0 * aci_fark(self.yon, self.yaw))
             return
 
-        if self.durum in ("bitti", "hazir"):
+        if self.durum in ("bitti", "hazir", "nesne"):
             self.gonder()
 
     def varis(self):
         h = self.hucre_no(self.x, self.y)
         self.gezilen.add(h)
-        if self.tam_kesif:
+        if self.tam_kesif or self.nesne_ara:
             self.get_logger().info(f"hücre {h}: {len(self.gezilen)}/{self.n * self.n} gezildi")
             if len(self.gezilen) >= self.n * self.n and h == self.baslangic_hucre:
+                if self.nesne_ara:
+                    self.get_logger().warn("Bütün labirent gezildi, aranan nesne bulunamadı.")
                 self.get_logger().info("KEŞİF TAMAM: bütün hücreler gezildi, başlangıca dönüldü. "
                                        "Hazır: RViz'de '2D Goal Pose' ile hedef verin.")
                 self.durum = "hazir"
@@ -381,9 +508,15 @@ class Kesif(Node):
             self.get_logger().info("HEDEFE ULAŞILDI. Hazır: '2D Goal Pose' ile yeni hedef verilebilir.")
             self.durum = "hazir"
             return
-        self.aday_i = 0
-        self.hedef_yon = self.yon + self.adaylar[0]
-        self.git_durum("don")
+        self.bak_baslat()
+
+    def bak_baslat(self):
+        if self.yan_sensor:
+            self.git_durum("yan_bak", 0.3)
+        else:
+            self.aday_i = 0
+            self.hedef_yon = self.yon + self.adaylar[0]
+            self.git_durum("don")
 
 
 def main():

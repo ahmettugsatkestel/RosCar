@@ -1,7 +1,8 @@
 # roscar_sim — RosCar v2 labirent simülasyonu (Gazebo Harmonic + RViz)
 
 RosCar v2'nin simülasyonu: 100 × 100 mm sekizgen kasa, 34 mm tekerli iki N20 motor (diferansiyel sürüş),
-önde ve arkada sarhoş teker, **yalnız ön VL53L0X** ve karttaki LSM6DS3 IMU. Ölçüler `roscar_v2/TASARIM.md` §4'ten.
+önde ve arkada sarhoş teker, **üç VL53L0X** (ön + sol + sağ; `yan_tof:=false` ile yalnız ön),
+ön OV2640 kamera ve karttaki LSM6DS3 IMU. Ölçüler `roscar_v2/TASARIM.md` §4'ten.
 Robot 1 m × 1 m'lik bir labirentte doğar; Gazebo'da fizik ve sensör çalışır, RViz'de robot, labirent,
 VL53L0X ışınları/mesafesi ve gidilen iz görünür.
 
@@ -22,7 +23,10 @@ source install/setup.bash
 ## Çalıştırma
 ```bash
 ros2 launch roscar_sim sim.launch.py              # Gazebo + RViz + rosbridge (9090)
-ros2 launch roscar_sim sim.launch.py kesif:=true  # robot labirenti kendisi gezer, hedefte durur
+ros2 launch roscar_sim sim.launch.py kesif:=true  # üç VL53L0X ile haritalarken kırmızı küpü arar, bulunca durur
+ros2 launch roscar_sim sim.launch.py kesif:=true nesne:=   # nesne arama yok: hedefte (yeşil) durur
+ros2 launch roscar_sim sim.launch.py kesif:=true yan_tof:=false nesne:=   # yalnız ön VL53L0X, dur-dön-bak
+ros2 launch roscar_sim sim.launch.py kesif:=true tam_kesif:=true labirent:=labirent_1m_levha nesne:=  # duvarlarda 5 renkli şekil
 ros2 launch roscar_sim sim.launch.py kesif:=true tam_kesif:=true  # bütün labirenti gezip haritasını çıkarır, sonra hedef bekler
 ros2 launch roscar_sim sim.launch.py planla:=true  # keşif yok: kayıtlı haritayla doğrudan hedefe git
 ros2 run roscar_sim tepe_goruntu ~/tepe.png       # tepe kamerasından bir kare kaydet
@@ -40,6 +44,8 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 | `kesif` | `false` | `true`: dur-dön-bak, sol el kuralıyla labirent keşfi |
 | `tam_kesif` | `false` | `true`: hedefte durma, bütün hücreleri gezip başa dön (haritalama için) |
 | `planla` | `false` | `true`: keşif yok, `~/.ros/roscar_harita.json` haritasıyla hedefe git |
+| `yan_tof` | `true` | `true`: ön + sol + sağ VL53L0X; `false`: yalnız ön (dur-dön-bak) |
+| `nesne` | `kirmizi_kare` | keşifte aranan nesne (`renk_sekil`); bulununca robot durur. Boş: arama yok |
 | `rosbridge` | `true` | ROS 2 MCP'nin bağlandığı websocket (`ws://localhost:9090`) |
 
 Not: bu bilgisayarda `~/.bashrc` `ROS_DOMAIN_ID=42` ayarlıyor; başka terminalden konuları görmek için aynı değer gerekir.
@@ -51,6 +57,9 @@ Not: bu bilgisayarda `~/.bashrc` `ROS_DOMAIN_ID=42` ayarlıyor; başka terminald
 | `/odom`, `/tf` | `nav_msgs/Odometry` | `odom → base_footprint` |
 | `/vl53l0x/scan` | `sensor_msgs/LaserScan` | 9 ışın, ±12,5° (25° görüş), 0,03–2 m, σ 5 mm, 30 Hz |
 | `/vl53l0x/range` | `sensor_msgs/Range` | en yakın ışın = VL53L0X'in vereceği tek mesafe |
+| `/vl53l0x_sol/scan`, `/vl53l0x_sag/scan` | `sensor_msgs/LaserScan` | yan VL53L0X'ler (J7 sol, J8 sağ), aynı ışın modeli |
+| `/vl53l0x_sol/range`, `/vl53l0x_sag/range` | `sensor_msgs/Range` | yan mesafeler |
+| `/nesne_bulundu` | `geometry_msgs/PointStamped` | aranan nesnenin haritadaki yeri (bir kez); `kesif` bunu alınca durur |
 | `/imu` | `sensor_msgs/Imu` | LSM6DS3, 100 Hz |
 | `/joint_states` | `sensor_msgs/JointState` | teker açıları |
 | `/map` | `nav_msgs/OccupancyGrid` | VL53L0X'ten çıkan doluluk haritası, 1 cm |
@@ -109,8 +118,61 @@ Sonuç (2026-12-03, Gazebo'daki gerçek konumla ölçüldü):
 RViz notu: bu bilgisayarın ekran sürücüsünde RViz'in `Map` gösterimi çizilmiyor (GLSL hatası
 `indexed_8bit_image`); harita bu yüzden `Harita noktalari` (küp noktalar) olarak gösterilir, `Map` kapalı.
 
+## Üç VL53L0X ile haritalarken nesne arama
+Varsayılan labirentte (`labirent_1m`) duvar levhaları yok. Tek bir **3B nesne** var: 6 cm'lik **kırmızı küp**,
+yerde, labirent merkezine en yakın çıkmaz hücrenin ortasında: hücre (2, 2), (0,125, 0,125). Çıkmaz hücre
+seçildi, çünkü 23,8 cm'lik koridorun ortasındaki küp yolu kapatırdı. Robot labirenti gezerken haritayı anlık
+çıkarır; kamera küpü bulunca olduğu yerde durur.
+
+**Sensörler.** TASARIM §4'teki yerlerde üç VL53L0X var:
+- ön: x 52,5 mm, yerden 47 mm;
+- sol ve sağ: kapağın yan duvarlarında, x 18 mm, y ±52,5 mm, yerden 52 mm.
+
+Gerçek araçta da aynı I2C hattındalar; adresler XSHUT ile ayrılır (TASARIM §6).
+
+**Keşif (`kesif`).** Robot her hücrede durur ve üç sensörü birden okur. Sol, düz ve sağ açık mı
+**dönmeden** görülür ve sol el kuralına göre ilk açık yöne döner. Tek sensörlü dur-dön-bak'ta bunun için
+her hücrede 4'e kadar dönüş gerekiyordu.
+- Yan duvar mesafesiyle robotun yana kayması da her hücrede düzeltilir.
+- Düzeltmede yalnız duvara uyan okumalar kullanılır: ortadayken yan duvar 6,7 cm'dedir, en çok ±5 cm sapma
+  kabul edilir. Böylece hücre ortasındaki küp konumu bozmaz.
+- Bir sensör duvar ile açık eşiği (19 cm) arasında bir mesafe ölçerse orada duvar değil bir engel olabilir.
+  Robot o yöne döner, 1,5 s kameraya baktırır, sonra kaldığı yerden devam eder.
+- Önde duvar değil de böyle bir engel varsa robot ona yanaşmaz (duvara ortalama yapılmaz).
+
+**Haritalama (`haritalama`).** Üç sensörün ışınlarının hepsi aynı doluluk haritasına işlenir
+(`taramalar` parametresi). Yan sensörler koridor boyunca iki yanı da tarar, bu yüzden harita gezerken
+dolar.
+
+**Tespit (`sekil_bul`).**
+- Küp yandan bakınca iki yüzüyle görünür. Kontur 4–6 köşeli olur ve sınırlayan dikdörtgeni neredeyse doldurur
+  (doluluk > 0,85). Bu yüzden "kare" sayılır. Daire 0,79, üçgen 0,5 doldurur.
+- Uzaklık görülen yüzün piksel yüksekliğinden bulunur; haritaya küpün merkezi yazılır (+3 cm).
+- Aranan nesne (`nesne:=kirmizi_kare`) en az 5 kez görülünce `/nesne_bulundu` yayınlanır.
+
+Sonuç (2026-12-03, `ros2 launch roscar_sim sim.launch.py kesif:=true`):
+| | |
+|---|---|
+| Durduğu yer | hücre (2, 1), 12. hücre; robot (0,125, −0,126), hücre merkezinde, küpe bakıyor |
+| Nasıl buldu | (2, 1)'de sağ sensör 0,16 m ölçtü (duvar 0,07, açık > 0,19) → döndü, kamera gördü |
+| Bulunan yer | (0,127, 0,115); gerçek (0,125, 0,125) → **1,0 cm** (51 görüntünün ortalaması) |
+| Harita | durduğu anda 38/40 kenar biliniyor, bilinenlerin hepsi doğru (eksik 2 kenar gidilmemiş (3, 0) hücresinin dış duvarları) |
+| Süre | başlangıçtan durmaya ~60 s |
+
+Kayıtlar: `belgeler/kup_kosusu_tepe.png` (tepe kamerası, robot küpün önünde), `belgeler/kup_kosusu_kamera.png`
+(araç kamerası, işaretli), `kup_kosusu_nesne.json`, `kup_kosusu_harita.json`, `kup_kosusu.log`.
+
+Denemeler:
+1. İlk denemede "şüpheli okumaya bak" adımı yoktu. Robot (2, 1)'den küpe yan bakarak geçti; küpü 15. hücrede,
+   (2, 0)'dan kuzeye dönünce buldu (0,1 cm).
+2. Bakma adımı eklenince 12. hücrede buldu. Ama yan düzeltme küpü duvar sandı ve konum 10 cm kaydı, bulunan yer
+   de 10 cm hatalı çıktı. Yan düzeltmeye "duvara uyan okuma" şartı eklendi.
+3. Yukarıdaki sonuç.
+
+Önceki 5 renkli duvar levhalı labirent `labirent_1m_levha` adıyla duruyor (`--nesne levha`).
+
 ## Kamera ile şekil bulma
-Labirent duvarlarına 6 cm'lik renkli şekiller asıldı (`araclar/labirent_uret.py`, `SEKIL_LISTESI`):
+(`labirent:=labirent_1m_levha nesne:=`) Labirent duvarlarına 6 cm'lik renkli şekiller asıldı (`araclar/labirent_uret.py --nesne levha`, `SEKIL_LISTESI`):
 kırmızı kare, mavi daire, sarı üçgen, mor üçgen, mavi kare. Araçtaki OV2640 kamerası (`kamera_link`,
 yerden 65,75 mm) bunları görür; `sekil_bul` düğümü haritadaki yerlerini çıkarır.
 - **Renk:** HSV eşikleri (kırmızı, sarı, mavi, mor). Yeşil kullanılmaz: hedef plakası yeşil.
@@ -171,5 +233,42 @@ Simülasyon açıkken rosbridge 9090'da dinler; Claude konuları okuyup `/cmd_ve
 ## Bilinen basitleştirmeler
 - VL53L0X ışın demetiyle modellendi; gerçek sensörün yüzey/renk etkisi yok.
 - Sarhoş teker bilyesi Ø10 varsayıldı (TASARIM §4 ⚠), sürtünmesiz küre.
+- Küp duvar levhalarıyla aynı kırmızı; gerçek ışık, gölge ve renk sapması yok. Gerçek araçta FOMO modeli
+  küp fotoğraflarıyla eğitilmeli.
 - Motor modeli yok: DiffDrive istenen hızı doğrudan uygular (N20 tork/akım sınırı yok).
 - Kütle ~0,35 kg tahmin.
+
+## Gerçek araç (WiFi, tek ön VL53L0X)
+Firmware: `roscar_v2/firmware/roscar_wifi` (PlatformIO). Araç UDP ile konuşur; ROS tarafında
+`roscar_kopru` simülasyondaki konuları (`/odom`, `/imu`, `/vl53l0x/scan`, `/vl53l0x/range`, `/joint_states`)
+üretir, böylece `haritalama` aynen çalışır.
+
+1. WiFi: `src/wifi_ayar.ornek.h` dosyasını `src/wifi_ayar.h` olarak kopyalayıp ağ adını ve şifreyi yazın
+   (git'e girmez). Bilgisayar da aynı ağda olmalı; eduroam olmaz, telefon hotspot'u olur.
+   Dosya yoksa araç kendi ağını açar: `RosCar_v2` / `roscar1234`, araç 192.168.4.1.
+2. Yükle: `cd roscar_v2/firmware/roscar_wifi && ~/.platformio/penv/bin/pio run -t upload`
+3. Çalıştır:
+   ```bash
+   ros2 launch roscar_sim gercek.launch.py               # canlı harita, elle sür (teleop)
+   ros2 launch roscar_sim gercek.launch.py kesif:=true   # kendi ekseninde dön → en açık yöne git
+   ros2 topic pub --once /kesif_aktif std_msgs/Bool "data: false"   # keşfi durdur
+   ```
+   Araç LED'i: kırmızı yanıp sönen = WiFi aranıyor, mavi = PC bekleniyor, yeşil = PC bağlı, sarı = motorlar dönüyor.
+   Durum: `ros2 topic echo /roscar/durum` (pil, enkoder, mesafe, paket/s).
+
+### İlk kalibrasyon (bir kez, araç havadayken)
+Ayarlar araçta saklanır, yeniden yüklemek gerekmez. Komutlar `/roscar/komut` konusuna gider:
+```bash
+ros2 topic pub --once /roscar/komut std_msgs/String "data: 'P 400 0'"   # yalnız SOL teker ileri dönmeli (0,4 s)
+ros2 topic pub --once /roscar/komut std_msgs/String "data: 'P 0 400'"   # yalnız SAĞ teker ileri dönmeli
+ros2 topic pub --once /roscar/komut std_msgs/String "data: 'C 1 0 0 0 0 0'"  # sol_A sol_ters sag_ters sol_enk_ters sag_enk_ters imu_ters
+ros2 topic pub --once /roscar/komut std_msgs/String "data: '?'"         # ayarları köprünün çıktısına yaz
+```
+- Yanlış teker dönüyorsa `sol_A`'yı 0 yapın; teker geri dönüyorsa o tekerin `_ters`'ini 1 yapın.
+- İleri dönerken `/roscar/durum` içindeki `enc` artmalı; azalıyorsa `_enk_ters` = 1.
+- Araç sola (saat yönü tersi) dönerken köprü "gyro ile enkoder yönü ters" derse `imu_ters` = 1.
+- Teker başına tik sayısı `tik_tur` (varsayılan 330): araçla 1 m gidip `konum`'a bakın, farklıysa düzeltin.
+
+Bu araçta (2026-12-11 ölçüldü) motor + enkoder kabloları tekerler arasında yer değiştirmiş: firmware'in
+"sol" kanalı SAĞ tekeri sürüp ölçüyor. Araç ayarı `C 1 0 1 1 0 0`, köprüde `taraf_takas:=true` (varsayılan).
+Kablolar düzeltilirse: `taraf_takas` false yapılıp yönler yeniden ölçülmeli.
