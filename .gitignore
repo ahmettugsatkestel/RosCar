@@ -16,3 +16,16 @@ cad/grabcad/
 cad/sw/grabcad_*
 cad/sw/n20_enkoderli_*
 datasheets/*.pdf
+# kişisel veri (insan fotoğrafları) ve eğitim çıktıları depoya girmez
+kamera/veri/
+kamera/**/build/
+kamera/CameraWebServer/wifi_bilgi.h
+# micro-ROS yazılımı: Wi-Fi şifresi ve derleme çıktıları
+firmware/roscar_mikroros/include/wifi_bilgi.h
+firmware/roscar_mikroros/.pio/
+
+# hazir modeller (indirilir, depoya eklenmez)
+kamera/modeller/
+
+# Python önbelleği
+__pycache__/
