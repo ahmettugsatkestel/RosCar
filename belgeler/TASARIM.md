@@ -4,7 +4,7 @@ Tarih: 2026-11-24. Durum: **kart ve kasa çizildi, doğrulandı (DRC 0 hata / 0 
 
 ## 1. Ne yapıyor
 ESP32-S3-DevKitC-1 (N16R8) ana kart: micro-ROS ile sürüş, iki N20 enkoderli motor (TB6612FNG),
-LSM6DS3 IMU, VL53L0X mesafe. Önde ayrı bir ESP32-S3-CAM (OV2640, TinyML/FOMO) ana karta UART ile bağlı.
+LSM6DS3 IMU, VL53L0X mesafe. Önde ayrı bir ESP32-S3-CAM (OV5640, TinyML/FOMO; plan: belgeler/KAMERA.md) ana karta UART ile bağlı.
 Besleme: kullanıcının kendi güç devresi → **5 V giriş** (motor kalkışında 2–2,5 A tepe verebilmeli).
 
 ## 2. Kullanıcının verdikleri (2026-11-24)
