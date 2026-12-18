@@ -98,6 +98,10 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Son durum (en yeni en üstte)
 
+- 2026-12-18 · Ubuntu · Bu makine Ubuntu 22.04 + ROS 2 **Humble** (`/opt/ros/humble`), Jazzy değil. Araç DevKitC'nin UART girişinden
+  takılı (CH343, `/dev/ttyACM0`): `roscar_wifi` için `-e roscar_v2_uart` ortamı eklendi (seri çıktı UART'a). Yüklendi: 3 TOF
+  (0x30/31/32), IMU, WiFi 'REDMI ' (10.220.120.191) çalışıyor. [KAMERA] satırı gelmedi. colcon build (Humble) hatasız.
+  onnxruntime ve `~/roscar_modeller/nanodet_2022nov.onnx` henüz yok.
 - 2026-12-18 · Bulut oturumu · Haritalama + bardak bulma için kod: `roscar_wifi` üç VL53L0X (0x30/0x31/0x32) açar,
   kameraya J4'ten Wi-Fi bilgisi verir, kamera IP'sini UDP ile bildirir (telemetriye 6 alan eklendi, eski köprüyle uyumlu).
   `roscar_kopru` yan sensörleri ve `/kamera/url`'yi yayınlar. Yeni `nesne_konum` düğümü NanoDet tespitini haritaya
