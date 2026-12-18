@@ -4,6 +4,7 @@ Kameranın kendi USB'siyle (masada deneme; CH343 girişi, 2 Mbaud):
   ros2 launch roscar_kamera kamera.launch.py port:=/dev/ttyACM0
 Wi-Fi ile (kamera ağa ana karttan katılır; adresi: ros2 topic echo --once /kamera/url):
   ros2 launch roscar_kamera kamera.launch.py kaynak:=http url:=http://192.168.1.50:81/stream
+  ros2 launch roscar_kamera kamera.launch.py kaynak:=http url:=oto     # adresi /kamera/url'den al
 Yalnız bardak görülünce resim (+ klasöre kayıt):
   ros2 launch roscar_kamera kamera.launch.py kaynak:=http url:=... aranan:=bardak kayit:=~/roscar_bulunan
   ros2 run rqt_image_view rqt_image_view /kamera/bulunan/compressed

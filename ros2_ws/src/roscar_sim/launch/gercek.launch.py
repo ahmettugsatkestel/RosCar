@@ -11,6 +11,12 @@
   ros2 launch roscar_sim gercek.launch.py esp_ip:=10.1.2.3      # araç yayını gelmiyorsa IP'yi elle ver
   ros2 launch roscar_sim gercek.launch.py ekf:=false            # EKF'siz (köprünün kendi odometrisi)
 
+Bardak arama (kamera J4'te, ana kart Wi-Fi bilgisini kameraya verir, adres /kamera/url'den alınır):
+  ros2 launch roscar_sim gercek.launch.py labirent:=labirent_1m nesne:=bardak   # labirenti gez, bardağı görünce dur
+  ros2 launch roscar_sim gercek.launch.py kesif:=true nesne:=bardak             # serbest alan: dön-keşfet, görünce dur
+  ros2 launch roscar_sim gercek.launch.py kamera:=true                          # yalnız kamera + tanıma (arama yok)
+  kamera_url:=http://<ip>:81/stream  adres elle;  yan_tof:=false  yalnız ön VL53L0X (dur-dön-bak)
+
 Labirent kipi: config/<labirent>.json'dan yalnız hücre boyu (adim), hücre sayısı (n), duvar kalınlığı
 ve başlangıç (baslangic: x, y, yön) okunur; duvarların yeri bilinmez, araç kendisi bulur.
 labirent_1m: 1 m x 1 m, 4 x 4 hücre (25 cm). Araç SOL ALT hücrenin ortasına, yüzü YUKARI
@@ -34,8 +40,11 @@ import xacro
 def kur(context):
     pay = get_package_share_directory("roscar_sim")
     robot = xacro.process_file(os.path.join(pay, "urdf", "roscar.urdf.xacro"),
-                               mappings={"yan_tof": "false"}).toxml()
+                               mappings={"yan_tof": LaunchConfiguration("yan_tof").perform(context)}).toxml()
     arg = lambda ad: LaunchConfiguration(ad).perform(context)
+    yan_tof = arg("yan_tof").lower() == "true"
+    nesne = arg("nesne").strip()
+    taramalar = ["vl53l0x/scan"] + (["vl53l0x_sol/scan", "vl53l0x_sag/scan"] if yan_tof else [])
     kesif = arg("kesif").lower() == "true"
     labirent = arg("labirent").strip()
 
@@ -62,6 +71,19 @@ def kur(context):
                 "rosbridge_websocket_launch.xml")),
             condition=IfCondition(LaunchConfiguration("rosbridge"))),
     ]
+    if nesne or arg("kamera").lower() == "true":
+        # Kamera (Wi-Fi akışı) + NanoDet; aranan görülünce kutulu resim /kamera/bulunan/compressed ve ~/roscar_bulunan
+        ortak.append(IncludeLaunchDescription(
+            AnyLaunchDescriptionSource(os.path.join(
+                get_package_share_directory("roscar_kamera"), "launch", "kamera.launch.py")),
+            launch_arguments={"kaynak": "http", "url": arg("kamera_url"), "aranan": nesne,
+                              "esik": arg("esik"),
+                              "kayit": os.path.expanduser("~/roscar_bulunan") if nesne else ""}.items()))
+    if nesne:
+        os.makedirs(os.path.expanduser("~/roscar_bulunan"), exist_ok=True)
+        # tespiti haritaya koyar; /nesne_bulundu ile kesif'i, /kesif_aktif ile don_kesfet'i durdurur
+        ortak.append(Node(package="roscar_sim", executable="nesne_konum", output="screen",
+                          parameters=[{"aranan": nesne, "esik": float(arg("esik"))}]))
 
     if labirent:
         lab_json = os.path.join(pay, "config", labirent + ".json")
@@ -80,7 +102,7 @@ def kur(context):
                 json.dump(lab, f)
         harita = Node(package="roscar_sim", executable="haritalama", output="screen",
                       parameters=[{"alan": float(lab["adim"] * lab["n"]), "n": int(lab["n"]),
-                                   "taramalar": ["vl53l0x/scan"],
+                                   "taramalar": taramalar,
                                    "cikti": "~/.ros/roscar_harita.json"}])
         if arg("oto").lower() != "true":
             # elle sürüş: map -> odom sabit, araç başlangıç hücresinde başlar
@@ -93,10 +115,10 @@ def kur(context):
             # map -> odom'u kesif yayınlar (IMU yönü + duvara ortalama ile düzeltilmiş konum)
             Node(package="roscar_sim", executable="haritalama", output="screen",
                  parameters=[{"alan": float(lab["adim"] * lab["n"]), "n": int(lab["n"]),
-                              "taramalar": ["vl53l0x/scan"],
+                              "taramalar": taramalar,
                               "cikti": "~/.ros/roscar_harita.json"}]),
             Node(package="roscar_sim", executable="kesif", output="screen",
-                 parameters=[{"labirent_json": lab_json, "yan_sensor": False, "nesne_ara": False,
+                 parameters=[{"labirent_json": lab_json, "yan_sensor": yan_tof, "nesne_ara": bool(nesne),
                               "tam_kesif": arg("tam_kesif").lower() == "true"}]),
         ]
 
@@ -106,7 +128,7 @@ def kur(context):
         # 4 m x 4 m, 1 cm; başlangıç noktası ortada. Labirent hücre haritası kapalı.
         Node(package="roscar_sim", executable="haritalama", output="screen",
              parameters=[{"alan": 4.0, "n": 1, "pay": 0.0, "bos_sinir": 1.2,
-                          "hucre_haritasi": False, "taramalar": ["vl53l0x/scan"],
+                          "hucre_haritasi": False, "taramalar": taramalar,
                           "cikti": "~/.ros/roscar_gercek_harita.json"}]),
         Node(package="roscar_sim", executable="don_kesfet", output="screen",
              parameters=[{"aktif": kesif, "adim": float(arg("kesif_adim") or 0.30),
@@ -134,6 +156,15 @@ def generate_launch_description():
         DeclareLaunchArgument("ekf", default_value="true",
                               description="robot_localization EKF (teker + gyro); false: köprü odometrisi"),
         DeclareLaunchArgument("rviz", default_value="true"),
+        DeclareLaunchArgument("yan_tof", default_value="true",
+                              description="sol/sağ VL53L0X takılı (J7/J8); false: yalnız ön"),
+        DeclareLaunchArgument("nesne", default_value="",
+                              description='aranan nesne(ler), roscar_kamera Türkçe adı, ör. "bardak"'),
+        DeclareLaunchArgument("kamera", default_value="false",
+                              description="true: arama olmadan da kamera + nesne tanıma"),
+        DeclareLaunchArgument("kamera_url", default_value="oto",
+                              description="oto: araçtan gelen /kamera/url; ya da http://<ip>:81/stream"),
+        DeclareLaunchArgument("esik", default_value="0.35", description="nesne tanıma güven eşiği"),
         DeclareLaunchArgument("rosbridge", default_value="true",
                               description="ROS MCP için ws://localhost:9090"),
         OpaqueFunction(function=kur),

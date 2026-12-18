@@ -10,6 +10,8 @@ Giriş:  /cmd_vel (geometry_msgs/Twist)
          robot_localization üretir, bkz. config/ekf.yaml)
         /vl53l0x/scan (LaserScan, VL53L0X'in tek mesafesi birkaç ışınlık dar koni olarak),
         /vl53l0x/range (Range), /roscar/durum (String, saniyede bir)
+        Yan VL53L0X'ler takılıysa (firmware 2026-12-18+): /vl53l0x_sol/scan|range, /vl53l0x_sag/scan|range
+        Kamera kartı J4'e takılı ve ağa katıldıysa: /kamera/url (String, görüntü adresi)
 
 Araç bulunması: `esp_ip` boşsa aracın 8889'a yaptığı "ROSCAR <ip>" yayını beklenir.
 """
@@ -82,6 +84,13 @@ class RoscarKopru(Node):
         self.imu_pub = self.create_publisher(Imu, "imu", 10)
         self.scan_pub = self.create_publisher(LaserScan, "vl53l0x/scan", 10)
         self.range_pub = self.create_publisher(Range, "vl53l0x/range", 10)
+        self.yan_pub = {
+            ad: (self.create_publisher(LaserScan, f"vl53l0x_{ad}/scan", 10),
+                 self.create_publisher(Range, f"vl53l0x_{ad}/range", 10))
+            for ad in ("sol", "sag")}
+        self.son_yan_seq = {"sol": None, "sag": None}
+        self.kamera_pub = self.create_publisher(String, "kamera/url", 10)
+        self.kamera_url = ""
         self.durum_pub = self.create_publisher(String, "roscar/durum", 10)
         self.tf = TransformBroadcaster(self)
         self.create_subscription(Twist, "cmd_vel", self.cmd_vel, 10)
@@ -173,6 +182,12 @@ class RoscarKopru(Node):
                 self.telemetri(metin)
             elif metin.startswith("A,"):
                 self.ayarlar(metin)
+            elif metin.startswith("U,"):
+                url = metin[2:]
+                if url != self.kamera_url:
+                    self.get_logger().info(f"kamera görüntüsü: {url}")
+                self.kamera_url = url
+                self.kamera_pub.publish(String(data=url))
 
     def ayarlar(self, metin):
         a = metin.split(",")[1:]
@@ -182,7 +197,12 @@ class RoscarKopru(Node):
 
     def telemetri(self, metin):
         try:
-            _, ms, el, er, yaw_i, gz, mm, rseq, vbat, pl, pr, imu_ok, tof_ok = metin.split(",")
+            alan = metin.split(",")
+            _, ms, el, er, yaw_i, gz, mm, rseq, vbat, pl, pr, imu_ok, tof_ok = alan[:13]
+            yan = {}                                     # yeni firmware: sol/sağ VL53L0X
+            if len(alan) >= 19:
+                yan = {"sol": (int(alan[13]), int(alan[14]), alan[17] == "1"),
+                       "sag": (int(alan[15]), int(alan[16]), alan[18] == "1")}
             ms, el, er, rseq = int(ms), int(el), int(er), int(rseq)
             if self.taraf_takas:
                 el, er, pl, pr = er, el, pr, pl
@@ -194,6 +214,10 @@ class RoscarKopru(Node):
         simdi = self.get_clock().now()
         self.son = {"vbat_mV": int(vbat), "pwm": [int(pl), int(pr)], "imu": imu_ok, "tof": tof_ok,
                     "enc": [el, er], "mm": mm}
+        for ad, (ymm, _, var) in yan.items():
+            self.son[f"mm_{ad}"] = ymm if var else None
+        if self.kamera_url:
+            self.son["kamera"] = self.kamera_url
         m_tik = 2 * math.pi * self.teker_r / self.tik_tur
 
         if self.once is None:
@@ -294,8 +318,12 @@ class RoscarKopru(Node):
         if tof_ok and rseq != self.son_rseq:
             self.son_rseq = rseq
             self.mesafe_yayinla(mm, damga)
+        for ad, (ymm, yseq, var) in yan.items():
+            if var and yseq != self.son_yan_seq[ad]:
+                self.son_yan_seq[ad] = yseq
+                self.mesafe_yayinla(ymm, damga, f"tof_{ad}_link", *self.yan_pub[ad])
 
-    def mesafe_yayinla(self, mm, damga):
+    def mesafe_yayinla(self, mm, damga, cerceve=None, scan_pub=None, range_pub=None):
         if mm < 20:                           # bozuk/çok yakın okuma: hiç kullanma
             return
         r = mm / 1000.0
@@ -303,7 +331,7 @@ class RoscarKopru(Node):
             r = math.inf                      # hedef yok: koni boyunca boş
         s = LaserScan()
         s.header.stamp = damga
-        s.header.frame_id = self.tof_cerceve
+        s.header.frame_id = cerceve or self.tof_cerceve
         n = max(1, self.isin_sayisi)
         if n == 1:
             s.angle_min = s.angle_max = 0.0
@@ -313,14 +341,14 @@ class RoscarKopru(Node):
             s.angle_increment = self.isin_acisi / (n - 1)
         s.range_min, s.range_max = 0.03, self.menzil_maks
         s.ranges = [r] * n
-        self.scan_pub.publish(s)
+        (scan_pub or self.scan_pub).publish(s)
         g = Range()
         g.header = s.header
         g.radiation_type = Range.INFRARED
         g.field_of_view = 0.436
         g.min_range, g.max_range = 0.03, self.menzil_maks
         g.range = r
-        self.range_pub.publish(g)
+        (range_pub or self.range_pub).publish(g)
 
     def durum(self):
         d = dict(self.son, esp_ip=self.esp_ip, hz=self.paket_say,

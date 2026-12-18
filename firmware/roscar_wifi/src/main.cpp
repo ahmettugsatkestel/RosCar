@@ -1,8 +1,9 @@
 // RosCar v2 — WiFi (UDP) firmware, ESP32-S3-DevKitC-1
 //
 // Görevler: iki N20 motor (TB6612FNG) için tekerlek hız denetimi (PI, enkoderden),
-// LSM6DS3 ile yaw (gyro Z tümlevi), ön VL53L0X sürekli ölçüm, pil gerilimi.
-// Bilgisayardaki `roscar_kopru` düğümü (ROS 2) bu verileri /odom, /imu, /vl53l0x/scan'e çevirir.
+// LSM6DS3 ile yaw (gyro Z tümlevi), üç VL53L0X (ön J1, sol J7, sağ J8) sürekli ölçüm, pil gerilimi,
+// kamera kartına (J4, UART) Wi-Fi bilgisi verme ve kameranın IP'sini PC'ye bildirme.
+// Bilgisayardaki `roscar_kopru` düğümü (ROS 2) bu verileri /odom, /imu, /vl53l0x*/scan, /kamera/url'ye çevirir.
 //
 // Pinler TASARIM.md §5'ten. Yön/kanal düzeltmeleri "C" komutuyla verilir ve NVS'ye kaydedilir
 // (yeniden yüklemeye gerek yok).
@@ -15,7 +16,9 @@
 //               "C <sol_A> <sol_ters> <sag_ters> <sol_enk_ters> <sag_enk_ters> <imu_ters> [<enk_takas>]"  (0/1, kaydedilir)
 //               "Z"                  yaw'ı sıfırla, gyro sapmasını yeniden ölç (araç dururken)
 //               "?"                  ayarları "A,..." satırıyla döndür
-//   Araç -> PC  "T,ms,encL,encR,yaw,gz,mm,rseq,vbat_mV,pwmL,pwmR,imu_ok,tof_ok"  50 Hz
+//   Araç -> PC  "T,ms,encL,encR,yaw,gz,mm,rseq,vbat_mV,pwmL,pwmR,imu_ok,tof_ok,mmSol,seqSol,mmSag,seqSag,solOk,sagOk"  50 Hz
+//               (ilk 13 alan eski sürümle aynı; sol/sağ = J7/J8, fiziksel taraf)
+//               "U,<kamera görüntü adresi>"  2 s'de bir, kamera IP aldıysa (http://<ip>:81/stream)
 //   Yayın       "ROSCAR <ip>" -> 255.255.255.255:8889, PC bağlı değilken saniyede bir
 // 400 ms komut gelmezse motorlar durur.
 #include <Arduino.h>
@@ -26,6 +29,7 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 
 #if __has_include("wifi_ayar.h")
 #include "wifi_ayar.h"
@@ -40,6 +44,8 @@ constexpr int I2C_SDA = 47, I2C_SCL = 48;
 constexpr int XSHUT_L = 40, XSHUT_R = 39;
 constexpr int VBAT_ADC = 1;
 constexpr int RGB_LED = 38;
+constexpr int KAM_RX = 41, KAM_TX = 42;          // J4: kameranın TX'i (GPIO21) -> 41, RX'i (GPIO14) <- 42
+constexpr uint32_t KAM_BAUD = 921600;
 
 constexpr uint16_t PORT_ARAC = 8888, PORT_YAYIN = 8889;
 constexpr int PWM_MAX = 1023;
@@ -57,16 +63,22 @@ struct Ayar {
 Preferences nvs;
 
 ESP32Encoder encL, encR;
-VL53L0X tof;
+// 0 = ön (J1), 1 = sol (J7, XSHUT 40), 2 = sağ (J8, XSHUT 39). Adresler: ön 0x30, sol 0x31, sağ 0x32.
+constexpr int TOF_SAYI = 3;
+constexpr uint8_t TOF_ADRES[TOF_SAYI] = {0x30, 0x31, 0x32};
+constexpr int TOF_XSHUT[TOF_SAYI] = {-1, XSHUT_L, XSHUT_R};
+const char *const TOF_AD[TOF_SAYI] = {"on", "sol", "sag"};
+VL53L0X tofs[TOF_SAYI];
+bool tof_var[TOF_SAYI] = {false, false, false};
+uint16_t tofmm[TOF_SAYI] = {0, 0, 0};
+uint32_t tofseq[TOF_SAYI] = {0, 0, 0};
 WiFiUDP udp;
 
-bool imu_ok = false, tof_ok = false;
+bool imu_ok = false, tof_ok = false;   // tof_ok = ön sensör
 uint8_t imu_adr = 0x6A;
 float gyro_sapma = 0.0f, yaw = 0.0f, gz = 0.0f;  // rad, rad/s
 uint32_t son_gyro_us = 0;
 
-uint16_t tof_mm = 0;
-uint32_t tof_seq = 0;
 
 enum Kip { DUR, HIZ, HAM } kip = DUR;
 float hedefL = 0, hedefR = 0;     // tik/s
@@ -240,37 +252,124 @@ void imuGuncelle() {
   if (yaw < -PI) yaw += 2 * PI;
 }
 
-// ---------- VL53L0X ----------
-bool tofBaslat() {
-  // yan sensörler (J7/J8) takılıysa kapalı tut: ön sensör tek başına 0x29'da kalsın
+// ---------- VL53L0X (üç sensör) ----------
+bool adresVar(uint8_t a) {
+  Wire.beginTransmission(a);
+  return Wire.endTransmission() == 0;
+}
+
+bool tofAc(int i, uint8_t bulunan) {   // sensör 'bulunan' adreste: başlat, kendi adresine taşı
+  VL53L0X &t = tofs[i];
+  if (bulunan != 0x29) t.setAddress(bulunan);   // nesne o adresi kullansın (0x29 boş: bu yazma boşa gider)
+  t.setTimeout(100);
+  if (!t.init()) return false;
+  if (bulunan != TOF_ADRES[i]) t.setAddress(TOF_ADRES[i]);
+  t.setMeasurementTimingBudget(33000);
+  t.startContinuous();
+  Serial.printf("[TOF] %s 0x%02X\n", TOF_AD[i], TOF_ADRES[i]);
+  return true;
+}
+
+void tofBaslat() {
+  // 1. yanlar kapalı (XSHUT LOW: sensör sıfırlanır, 0x29'a döner)
   pinMode(XSHUT_L, OUTPUT); digitalWrite(XSHUT_L, LOW);
   pinMode(XSHUT_R, OUTPUT); digitalWrite(XSHUT_R, LOW);
   delay(10);
-  for (uint8_t a : {0x29, 0x30}) {   // ESP yalnız resetlendiyse eski adreste olabilir
-    tof.setAddress(a);
-    tof.setTimeout(100);
-    if (tof.init()) {
-      if (a != 0x29) tof.setAddress(0x29);
-      tof.setMeasurementTimingBudget(33000);
-      tof.startContinuous();
-      Serial.printf("[TOF] VL53L0X 0x%02X\n", a);
-      return true;
-    }
+  // 2. ön: yeni açıldıysa 0x29'da, yalnız ESP resetlendiyse 0x30'da kalmıştır
+  if (adresVar(0x29)) tof_var[0] = tofAc(0, 0x29);
+  else if (adresVar(TOF_ADRES[0])) tof_var[0] = tofAc(0, TOF_ADRES[0]);
+  // 3-4. yanlar sırayla: XSHUT HIGH -> 0x29'da açılır -> kendi adresine
+  for (int i = 1; i < TOF_SAYI; i++) {
+    digitalWrite(TOF_XSHUT[i], HIGH);
+    delay(10);
+    if (adresVar(0x29)) tof_var[i] = tofAc(i, 0x29);
+    if (!tof_var[i]) digitalWrite(TOF_XSHUT[i], LOW);   // takılı değil: kapalı kalsın
   }
-  Serial.println("[TOF] bulunamadi");
-  return false;
+  for (int i = 0; i < TOF_SAYI; i++)
+    if (!tof_var[i]) Serial.printf("[TOF] %s bulunamadi\n", TOF_AD[i]);
+  tof_ok = tof_var[0];
 }
 
 void tofGuncelle() {   // bloklamadan: sonuç hazırsa oku
-  if (!tof_ok) return;
-  uint8_t kesme = tof.readReg(VL53L0X::RESULT_INTERRUPT_STATUS);
-  if (tof.last_status != 0 || (kesme & 0x07) == 0) return;
-  uint16_t mm = tof.readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 10);
-  bool okundu = tof.last_status == 0;          // I2C hatasında yanlış (0) mesafe yayınlama
-  tof.writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
-  if (!okundu) return;
-  tof_mm = mm;
-  tof_seq++;
+  for (int i = 0; i < TOF_SAYI; i++) {
+    if (!tof_var[i]) continue;
+    VL53L0X &t = tofs[i];
+    uint8_t kesme = t.readReg(VL53L0X::RESULT_INTERRUPT_STATUS);
+    if (t.last_status != 0 || (kesme & 0x07) == 0) continue;
+    uint16_t mm = t.readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 10);
+    bool okundu = t.last_status == 0;          // I2C hatasında yanlış (0) mesafe yayınlama
+    t.writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
+    if (!okundu) continue;
+    tofmm[i] = mm;
+    tofseq[i]++;
+  }
+}
+
+// ---------- kamera kartı (J4, UART1) ----------
+// Ana kart -> kamera: "W <ağ>\t<şifre>" (Wi-Fi'ye bağlan), "?" (durum)
+// Kamera -> ana kart: "KAMERA DURUM hiz=.. ip=<ip|yok> izleyici=.. wifi=.." 2 s'de bir, "KAMERA HAZIR ..." açılışta
+HardwareSerial &kam = Serial1;
+char kam_satir[160];
+uint8_t kam_sl = 0;
+char kam_ip[16] = "";
+uint32_t kam_son_ms = 0, kam_wifi_ms = 0, kam_deneme_ms = 0, kam_url_ms = 0;
+bool kam_ters = false;
+
+void kamAc() {
+  int rx = kam_ters ? KAM_TX : KAM_RX, tx = kam_ters ? KAM_RX : KAM_TX;
+  kam.end();
+  kam.begin(KAM_BAUD, SERIAL_8N1, rx, tx);
+  gpio_pullup_en((gpio_num_t)rx);             // kamera takılı değilken RX boşta kalmasın (pinMode UART'ı koparır)
+  kam.print("\n?\n");
+  kam_deneme_ms = millis();
+}
+
+void kamWifiYolla() {
+  // Bilgisayarın da bağlı olduğu ağ: hotspot tanımlıysa o, değilse aracın kendi ağı
+  if (strlen(WIFI_SSID) > 0) kam.printf("W %s\t%s\n", WIFI_SSID, WIFI_SIFRE);
+  else kam.print("W RosCar_v2\troscar1234\n");
+  kam_wifi_ms = millis();
+}
+
+void kamSatir(const char *s) {
+  if (strncmp(s, "KAMERA", 6) != 0) return;
+  bool ilk = kam_son_ms == 0;
+  kam_son_ms = millis();
+  if (ilk) Serial.printf("[KAMERA] baglandi%s\n", kam_ters ? " (J4 RX/TX ters takili, yazilim degistirdi)" : "");
+  if (strncmp(s, "KAMERA DURUM", 12) == 0) {
+    const char *p = strstr(s, "ip=");
+    if (!p) return;
+    p += 3;
+    char ip[16]; size_t i = 0;
+    while (*p && *p != ' ' && i + 1 < sizeof ip) ip[i++] = *p++;
+    ip[i] = 0;
+    if (strcmp(ip, "yok") == 0) ip[0] = 0;
+    if (strcmp(ip, kam_ip) != 0) {
+      strlcpy(kam_ip, ip, sizeof kam_ip);
+      if (kam_ip[0]) Serial.printf("[KAMERA] IP %s -> http://%s:81/stream\n", kam_ip, kam_ip);
+    }
+    return;
+  }
+  Serial.printf("[KAMERA] %s\n", s);
+  if (strncmp(s, "KAMERA HAZIR", 12) == 0) { kam_ip[0] = 0; kamWifiYolla(); }
+}
+
+void kamGuncelle() {
+  while (kam.available()) {
+    char c = kam.read();
+    if (c == '\n' || c == '\r') {
+      if (kam_sl) { kam_satir[kam_sl] = 0; kamSatir(kam_satir); kam_sl = 0; }
+    } else if (kam_sl < sizeof kam_satir - 1) {
+      kam_satir[kam_sl++] = c;
+    } else {
+      kam_sl = 0;
+    }
+  }
+  // hiç satır gelmediyse 5 s'de bir RX/TX'i değiştirip dene (kablo düz takılmış olabilir)
+  if (!kam_son_ms && millis() - kam_deneme_ms > 5000) { kam_ters = !kam_ters; kamAc(); }
+  // kamera bağlı ama IP yok: Wi-Fi bilgisini 3 s'de bir yeniden yolla
+  if (kam_son_ms && !kam_ip[0] && millis() - kam_wifi_ms > 3000) kamWifiYolla();
+  if (kam_son_ms && millis() - kam_son_ms > 8000) kam_ip[0] = 0;   // kamera sustu
 }
 
 // ---------- WiFi / UDP ----------
@@ -377,11 +476,18 @@ void telemetri() {
   if (!pc_port || millis() - son_telemetri_ms < 20) return;
   son_telemetri_ms = millis();
   int vbat = analogReadMilliVolts(VBAT_ADC) * 2;   // 100k/100k bölücü
-  char s[160];
+  char s[224];
   snprintf(s, sizeof s, "T,%lu,%lld,%lld,%.5f,%.5f,%u,%lu,%d,%d,%d,%d,%d",
            (unsigned long)millis(), (long long)tikL(), (long long)tikR(), yaw, gz,
-           tof_mm, (unsigned long)tof_seq, vbat, pwmL, pwmR, imu_ok, tof_ok);
+           tofmm[0], (unsigned long)tofseq[0], vbat, pwmL, pwmR, imu_ok, tof_ok);
+  size_t n = strlen(s);
+  snprintf(s + n, sizeof s - n, ",%u,%lu,%u,%lu,%d,%d", tofmm[1], (unsigned long)tofseq[1], tofmm[2],
+           (unsigned long)tofseq[2], tof_var[1], tof_var[2]);
   udp.beginPacket(pc_ip, pc_port); udp.print(s); udp.endPacket();
+  if (kam_ip[0] && millis() - kam_url_ms > 2000) {
+    kam_url_ms = millis();
+    udp.beginPacket(pc_ip, pc_port); udp.printf("U,http://%s:81/stream", kam_ip); udp.endPacket();
+  }
 }
 
 void yayin() {   // PC'nin aracı bulması için: hem hotspot'a hem kendi ağına
@@ -421,10 +527,13 @@ void setup() {
   Wire.begin(I2C_SDA, I2C_SCL, 200000);
   Wire.setTimeOut(20);
   imu_ok = imuBaslat();
-  tof_ok = tofBaslat();
+  tofBaslat();
   gyroKalibre();
 
+  kamAc();
+
   wifiBaslat();
+  kamWifiYolla();
   MDNS.begin("roscar");
   udp.begin(PORT_ARAC);
   son_denetim_us = micros();
@@ -437,6 +546,7 @@ void loop() {
   if (micros() - son_imu_us >= 4000) { son_imu_us = micros(); imuGuncelle(); }    // gyro 208 Hz
   if (millis() - son_tof_ms >= 5) { son_tof_ms = millis(); tofGuncelle(); }      // VL53L0X ~30 Hz
   denetim();
+  kamGuncelle();
   telemetri();
   if (millis() - son_komut_ms > 2000) yayin();
   wifiIzle();

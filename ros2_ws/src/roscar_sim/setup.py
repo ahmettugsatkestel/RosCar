@@ -41,6 +41,7 @@ setup(
             "roscar_kopru = roscar_sim.roscar_kopru:main",
             "don_kesfet = roscar_sim.don_kesfet:main",
             "roscar_klavye = roscar_sim.roscar_klavye:main",
+            "nesne_konum = roscar_sim.nesne_konum:main",
         ],
     },
 )

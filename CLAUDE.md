@@ -87,10 +87,10 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Sıradaki işler
 
-1. Ubuntu'da `firmware/roscar_mikroros` için `pio run -e roscar_algi` derle ve yükle; `belgeler/KURULUM.md` "Ubuntu'da yalnız
-   kamera + 3 VL53L0X" bölümünü uygula (`/mesafe`, `/mesafe_sol`, `/mesafe_sag`, `/kamera/url`). Bu derleme hiç denenmedi.
-2. Ana kart için tek firmware'e karar ver (`roscar_wifi` UDP köprü mü, `roscar_mikroros` mu). `roscar_wifi`'de yan
-   sensörler hâlâ kapalı; micro-ROS tarafında üçü açık.
+1. Araçta dene: `belgeler/CALISTIRMA.md` (roscar_wifi yükle → `gercek.launch.py labirent:=labirent_1m nesne:=bardak`).
+   Seri ekranda üç `[TOF]` ve `[KAMERA] IP` satırına bak; sonucu buraya yaz.
+2. Ana kart için tek firmware'e karar ver. 2026-12-18 itibarıyla görev (haritalama + bardak) `roscar_wifi` üzerinde;
+   `roscar_mikroros`'ta motor ayarları ölçülmedi, `roscar_algi` hiç derlenmedi.
 3. FOMO için veri topla ve modeli eğit (`kamera/FOMO_REHBER.md`).
 4. Windows tarafında depoyu bu dala geçir (`git fetch && git checkout claude/project-thread-ddy3bg`). 18 Aralık commit'i
    yine eski dala (`claude/motor-donanim-arastirma-74b4dc`) gitti, buraya elle taşındı.
@@ -98,6 +98,11 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Son durum (en yeni en üstte)
 
+- 2026-12-18 · Bulut oturumu · Haritalama + bardak bulma için kod: `roscar_wifi` üç VL53L0X (0x30/0x31/0x32) açar,
+  kameraya J4'ten Wi-Fi bilgisi verir, kamera IP'sini UDP ile bildirir (telemetriye 6 alan eklendi, eski köprüyle uyumlu).
+  `roscar_kopru` yan sensörleri ve `/kamera/url`'yi yayınlar. Yeni `nesne_konum` düğümü NanoDet tespitini haritaya
+  koyar, `/nesne_bulundu` ile keşfi durdurur. `gercek.launch.py`: `nesne:=bardak`, `yan_tof`, `kamera`, `kamera_url`.
+  Adımlar `belgeler/CALISTIRMA.md`. Firmware sözdizimi denetimi geçti; araçta ve ROS'ta denenmedi.
 - 2026-12-18 · Bulut oturumu · Windows'un 18 Aralık commit'i (3e4e02e, kamera + 3 VL53L0X, `roscar_algi`, kamera UART J4)
   bu dala yeni düzene uyarlanarak alındı (`roscar_v2/yazilim/roscar_mikroros` → `firmware/roscar_mikroros`, KURULUM →
   `belgeler/`). Kartta denenenler: üç sensör (0x30/0x31/0x32), kamera ↔ ana kart UART iki yönde. `roscar_kamera` testleri
