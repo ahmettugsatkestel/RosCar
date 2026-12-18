@@ -87,8 +87,10 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Sıradaki işler
 
-1. Araçta dene: `belgeler/CALISTIRMA.md` (roscar_wifi yükle → `gercek.launch.py labirent:=labirent_1m nesne:=bardak`).
-   Seri ekranda üç `[TOF]` ve `[KAMERA] IP` satırına bak; sonucu buraya yaz.
+1. Bardakta durmayı iyileştir: araç dönerken bardak kadrajdan çıkıyor, `nesne_konum` 3 kare/3 s istiyor (kamera 3-8 kare/s).
+   `en_az:=2` ya da tespitte keşfi hemen duraklatma. Kamera kalıcı düzeltmeleri: `kamera_seri` `set_vflip` (görüntü ters,
+   şimdilik `cevir:=true`) ve beyaz ayarı (görüntü pembe). Pil ölçümü (J6) 0 V okuyor, bakılacak.
+   Labirentte dene: `gercek.launch.py labirent:=labirent_1m nesne:=bardak cevir:=true`.
 2. Ana kart için tek firmware'e karar ver. 2026-12-18 itibarıyla görev (haritalama + bardak) `roscar_wifi` üzerinde;
    `roscar_mikroros`'ta motor ayarları ölçülmedi, `roscar_algi` hiç derlenmedi.
 3. FOMO için veri topla ve modeli eğit (`kamera/FOMO_REHBER.md`).
@@ -98,6 +100,11 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Son durum (en yeni en üstte)
 
+- 2026-12-18 akşam · Ubuntu (Humble) · Gerçek araç ilk kez otomatik gezdi: `gercek.launch.py kesif:=true nesne:=bardak cevir:=true`
+  (serbest alan). Pille (J5) kamera açıldı ve REDMI ağına katıldı (kamera 10.220.120.239, araç 10.220.120.191). onnxruntime
+  1.23.2 + NanoDet kuruldu; numpy 2 cv2 4.5.4'ü bozdu, kullanıcı klasöründe numpy 1.26.4'e geri alındı. Görüntü ters geliyordu
+  (`cevir:=true` eklendi). Bardak %48 ve %37 ile tanındı, kareler `~/roscar_bulunan/`; araç durmadı (3 kare şartı). Gyro
+  açılışta araç kıpırdarsa 0,29 rad/s kayıyor: açılışta 3 s dokunma ya da `/roscar/komut "Z"`. Pil gerilimi 0 V okunuyor.
 - 2026-12-18 · Ubuntu · Bu makine Ubuntu 22.04 + ROS 2 **Humble** (`/opt/ros/humble`), Jazzy değil. Araç DevKitC'nin UART girişinden
   takılı (CH343, `/dev/ttyACM0`): `roscar_wifi` için `-e roscar_v2_uart` ortamı eklendi (seri çıktı UART'a). Yüklendi: 3 TOF
   (0x30/31/32), IMU, WiFi 'REDMI ' (10.220.120.191) çalışıyor. [KAMERA] satırı gelmedi. colcon build (Humble) hatasız.
