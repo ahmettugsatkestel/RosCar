@@ -77,7 +77,7 @@ def kur(context):
             AnyLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("roscar_kamera"), "launch", "kamera.launch.py")),
             launch_arguments={"kaynak": "http", "url": arg("kamera_url"), "aranan": nesne,
-                              "esik": arg("esik"),
+                              "esik": arg("esik"), "cevir": arg("cevir"),
                               "kayit": os.path.expanduser("~/roscar_bulunan") if nesne else ""}.items()))
     if nesne:
         os.makedirs(os.path.expanduser("~/roscar_bulunan"), exist_ok=True)
@@ -165,6 +165,8 @@ def generate_launch_description():
         DeclareLaunchArgument("kamera_url", default_value="oto",
                               description="oto: araçtan gelen /kamera/url; ya da http://<ip>:81/stream"),
         DeclareLaunchArgument("esik", default_value="0.35", description="nesne tanıma güven eşiği"),
+        DeclareLaunchArgument("cevir", default_value="false",
+                              description="true: kamera görüntüsünü tanımadan önce 180° çevir (ters görüntü)"),
         DeclareLaunchArgument("rosbridge", default_value="true",
                               description="ROS MCP için ws://localhost:9090"),
         OpaqueFunction(function=kur),
