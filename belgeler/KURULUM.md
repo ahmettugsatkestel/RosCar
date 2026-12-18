@@ -177,7 +177,7 @@ Ana kart bu ağın adını/şifresini kameraya J4'ten yollar; kamera da aynı a�
 
 ```bash
 pip install --user --break-system-packages platformio
-cd roscar_v2/yazilim/roscar_mikroros
+cd firmware/roscar_mikroros
 pio run -e roscar_algi -t upload --upload-port /dev/ttyACM0     # ana ESP (port: ls /dev/ttyACM* /dev/ttyUSB*)
 pio device monitor                                              # "Wi-Fi bağlı, robotun IP'si ..." görülmeli
 ```

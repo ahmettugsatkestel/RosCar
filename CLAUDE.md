@@ -87,14 +87,21 @@ VL53L0X'lere **5 V verilmez**, sadece 3V3. Üçü de 0x29 adresiyle açılır. A
 
 ## Sıradaki işler
 
-1. Ana kart için tek firmware'e karar ver. Ardından üç VL53L0X'i firmware'de aç (şu an yan sensörler kapalı tutuluyor).
-2. Kamera kartı ile ana kart arasındaki UART haberleşmesini yaz (tespit sonucu kısa mesaj olarak gidecek).
+1. Ubuntu'da `firmware/roscar_mikroros` için `pio run -e roscar_algi` derle ve yükle; `belgeler/KURULUM.md` "Ubuntu'da yalnız
+   kamera + 3 VL53L0X" bölümünü uygula (`/mesafe`, `/mesafe_sol`, `/mesafe_sag`, `/kamera/url`). Bu derleme hiç denenmedi.
+2. Ana kart için tek firmware'e karar ver (`roscar_wifi` UDP köprü mü, `roscar_mikroros` mu). `roscar_wifi`'de yan
+   sensörler hâlâ kapalı; micro-ROS tarafında üçü açık.
 3. FOMO için veri topla ve modeli eğit (`kamera/FOMO_REHBER.md`).
-4. Windows tarafında depoyu bu dala ve yeni düzene geçir.
+4. Windows tarafında depoyu bu dala geçir (`git fetch && git checkout claude/project-thread-ddy3bg`). 18 Aralık commit'i
+   yine eski dala (`claude/motor-donanim-arastirma-74b4dc`) gitti, buraya elle taşındı.
 5. Bu dalı `main`e almak için PR aç.
 
 ## Son durum (en yeni en üstte)
 
+- 2026-12-18 · Bulut oturumu · Windows'un 18 Aralık commit'i (3e4e02e, kamera + 3 VL53L0X, `roscar_algi`, kamera UART J4)
+  bu dala yeni düzene uyarlanarak alındı (`roscar_v2/yazilim/roscar_mikroros` → `firmware/roscar_mikroros`, KURULUM →
+  `belgeler/`). Kartta denenenler: üç sensör (0x30/0x31/0x32), kamera ↔ ana kart UART iki yönde. `roscar_kamera` testleri
+  geçti. PlatformIO derlemesi yapılamadı (bulutta PlatformIO kayıt sunucusu kapalı); `roscar_algi` Ubuntu'da derlenecek.
 - 2026-12-17 · Ubuntu · Klasörler temizlendi ve depo `~/roscar_suru` altında yeni düzene geçirildi. Windows'un 16 Aralık
   dalı (kamera, micro-ROS, Pi aracı, CAD) birleştirildi: dosyaların yerleri değişti, içerikleri değişmedi. Bu dosya
   oluşturuldu. `colcon build` 3 paketle hatasız tamamlandı. micro-ROS ve kamera firmware'leri Ubuntu'da derlenmedi.
