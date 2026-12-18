@@ -19,6 +19,7 @@ datasheets/*.pdf
 # kişisel veri (insan fotoğrafları) ve eğitim çıktıları depoya girmez
 kamera/veri/
 kamera/**/build/
+kamera/**/build_*/
 kamera/CameraWebServer/wifi_bilgi.h
 # micro-ROS yazılımı: Wi-Fi şifresi ve derleme çıktıları
 firmware/roscar_mikroros/include/wifi_bilgi.h

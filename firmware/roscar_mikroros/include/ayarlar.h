@@ -14,8 +14,12 @@ constexpr int PIN_PWMB = 9,  PIN_BIN1 = 18, PIN_BIN2 = 8;    // TB6612 B -> MB1/
 constexpr int PIN_ENC_LA = 4,  PIN_ENC_LB = 5;       // sol enkoder (J2-3 / J2-4)
 constexpr int PIN_ENC_RA = 13, PIN_ENC_RB = 12;      // sağ enkoder (J3-3 / J3-4)
 constexpr int PIN_VBAT = 1;                          // pil, 100k/100k bölücü
-constexpr int PIN_XSHUT_L = 40, PIN_XSHUT_R = 39;    // yan VL53L0X'ler (J7/J8). Tek sensörde LOW tutulur:
-                                                     // yanlara sensör takılıysa kapalı kalır, 0x29'da çakışmaz.
+constexpr int PIN_XSHUT_L = 40, PIN_XSHUT_R = 39;    // yan VL53L0X'ler (J7/J8). Açılışta sırayla HIGH yapılıp
+                                                     // her sensöre ayrı adres verilir (donanim.cpp tof_baslat).
+// Kamera kartı ile UART1 (J4). ESP alır GPIO41 <- J4-3 <- kamera GPIO21 (TX); ESP verir GPIO42 -> J4-4 -> kamera GPIO14 (RX).
+// ✔ TASARIM §5 pin tablosu; kamera tarafı ✔ Freenove "ESP32-S3 Pinout.pdf" (GPIO14 / GPIO21 boş, kamera ve SD kullanmıyor).
+constexpr int PIN_KAM_RX = 41, PIN_KAM_TX = 42;
+constexpr uint32_t KAM_BAUD = 921600;
 
 // ---------------- Motor yönleri (ÖLÇ: test yazılımı "s" ve "d" komutları) ----------------
 // Pozitif komutta teker aracı İLERİ götürmüyorsa ilgili MOTOR_TERS'i true yap.
@@ -69,6 +73,8 @@ constexpr float GYRO_OLCEK = 1.0f;                 // ⚠ ÖLÇ
 
 // ---------------- VL53L0X (✔ VL53L0X_ST.pdf, DocID029104 Rev2) ----------------
 constexpr uint8_t TOF_ADRES = 0x29;                // açılış adresi (TASARIM §5)
+// Üç sensör aynı adresle açılır; yazılım XSHUT sırasıyla bunları verir. Adres güç kesilene kadar kalır.
+constexpr uint8_t TOF_ADRES_ON = 0x30, TOF_ADRES_SOL = 0x31, TOF_ADRES_SAG = 0x32;
 constexpr uint32_t TOF_ZAMAN_BUTCESI_US = 33000;   // "typical timing budget 33ms" ✔ s.15; varsayılan kip 1,2 m ✔ s.28 Tablo 13
 constexpr float TOF_GORUS_ACISI_DER = 25.0f;       // "system FOV is 25 degrees" ✔ s.25 — haritada köşeler bu kadar yayılır
 constexpr float TOF_MIN_M = 0.03f;                 // ⚠ yakın sınır (ölçülecek)
@@ -76,12 +82,18 @@ constexpr float TOF_MAKS_M = 1.2f;                 // varsayılan kipte 1,2 m �
 // Sensörün ölçüm noktası, dönme merkezine (iki teker ekseninin ortası) göre. ROS ekseni: x ileri, y sol, z yukarı.
 constexpr float TOF_X_M = 0.052f;                  // ⚠ CAD: kapak ön duvarı dışı (TASARIM §4: 100 mm + 2,5 mm taşma)
 constexpr float TOF_Z_M = 0.047f;                  // ✔ CAD: yerden 47 mm (TASARIM §4)
+// Yan sensörler (sol +y'ye, sağ -y'ye bakar). Sağ, solun aynası.
+constexpr float TOF_YAN_X_M = 0.018f;              // ✔ CAD: merkez Y 18 (TASARIM §4)
+constexpr float TOF_YAN_Y_M = 0.052f;              // ⚠ kapak yan duvarı dışı (kapak 100 mm geniş + modül); cetvelle ölç
+constexpr float TOF_YAN_Z_M = 0.052f;              // ✔ CAD: yerden 52 mm (TASARIM §4)
 
 // ---------------- Dönerek tarama ----------------
 constexpr int   TARAMA_DILIM = 180;                // 360° / 180 = 2° dilim. Sensör zaten 25° geniş bakar;
                                                    // 360 dilim mesajı ~1,5 kB yapar (micro-ROS sınırına yakın).
 constexpr float TARAMA_ACISAL_HIZ = 0.5f;          // rad/s (~29°/s): 33 ms'de ~1° döner -> her dilime ~2 ölçüm
-constexpr float TARAMA_TOPLAM_ACI = 6.2832f + 0.17f; // 360° + 10° bindirme
+constexpr float TARAMA_TOPLAM_ACI = 6.2832f + 0.17f; // 360° + 10° bindirme (yalnız ön sensör varken)
+// Üç sensör de açıksa (ön, sol, sağ 90° arayla) 180° dönüş her yönü görür: ön 0..180°, sol 90..270°, sağ -90..90°.
+constexpr float TARAMA_TOPLAM_ACI_UC = 3.1416f + 0.35f; // 180° + 20° bindirme
 constexpr bool  OTOMATIK_TARAMA = true;            // araç durduktan 1 s sonra, son taramadan beri ≥ OTO_TARAMA_YOL gittiyse tara
 constexpr float OTO_TARAMA_YOL_M = 0.12f;
 constexpr float OTO_TARAMA_BEKLE_S = 1.0f;

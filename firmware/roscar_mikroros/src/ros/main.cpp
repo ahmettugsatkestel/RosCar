@@ -2,11 +2,14 @@
 //
 // Yayınlar:   /scan   sensor_msgs/LaserScan  her dönerek taramanın sonunda (frame: lazer_link)
 //             /odom   nav_msgs/Odometry      20 Hz (odom -> base_link; TF'yi bilgisayardaki odom_tf düğümü yayar)
-//             /mesafe sensor_msgs/Range      10 Hz, ön VL53L0X
+//             /mesafe sensor_msgs/Range      10 Hz, ön VL53L0X (frame tof_on_link)
+//             /mesafe_sol, /mesafe_sag       10 Hz, yan VL53L0X'ler (takılıysa; frame tof_sol_link / tof_sag_link)
+//             /kamera/url std_msgs/String   2 s'de bir, kameranın görüntü adresi (http://<ip>:81/stream), bilinince
 //             /pil    std_msgs/Float32       0,5 Hz, volt
 // Dinler:     /cmd_vel geometry_msgs/Twist   sürüş (tarama sırasında yok sayılır)
 //             /tara    std_msgs/Empty        hemen bir tarama yap
 // Seri (115200): "t" = tara, "d" = durum.
+// Kamera (J4, UART1): açılışta bu Wi-Fi ağının adı/şifresi kameraya yollanır; kamera aynı ağa katılır.
 //
 // Yapı: sürüş + tarama (gyro 200 Hz, hız denetimi 50 Hz, VL53L0X) çekirdek 1'de yüksek öncelikli bir görevde;
 // micro-ROS ana döngüde. Güvenilir (reliable) yayın Wi-Fi'de onay beklerken gyro tümlemesi kesilmesin diye.
@@ -23,20 +26,30 @@
 #include <geometry_msgs/msg/twist.h>
 #include <std_msgs/msg/empty.h>
 #include <std_msgs/msg/float32.h>
+#include <std_msgs/msg/string.h>
 #include <string.h>
 #include <math.h>
 #include "ayarlar.h"
 #include "donanim.h"
 #include "surus.h"
 #include "tarama.h"
+#include "kamera.h"
 
 #if !__has_include("wifi_bilgi.h")
 #error "include/wifi_bilgi_ornek.h dosyasini include/wifi_bilgi.h adiyla kopyala; Wi-Fi adi/sifresi ve bilgisayarin IP'sini yaz (KURULUM.md Adim 4)"
 #endif
 #include "wifi_bilgi.h"
+#ifndef AJAN_IP
+#error "include/wifi_bilgi.h icine AJAN_IP yaz (Ubuntu bilgisayarinin IP'si, ornek: #define AJAN_IP 192, 168, 1, 34) - AJAN_IP tanimli degil"
+#endif
 
+#ifdef YALNIZ_ALGI
+// -e roscar_algi: yalnız kamera + 3 VL53L0X + IMU yayını. Motor ayarları ölçülmemişse sürüş ve tarama kendiliğinden
+// kapalı kalır (surus::ayarlar_tamam() false): /cmd_vel ve /tara yok sayılır, /scan yayınlanmaz.
+#else
 static_assert(ENKODER_DARBE_TUR > 0, "ENKODER_DARBE_TUR olculmedi: once test yazilimi (KURULUM.md Adim 3), sonucu ayarlar.h'ye yaz");
 static_assert(TEKER_MAKS_HIZ > 0, "TEKER_MAKS_HIZ olculmedi: test yazilimi 'h' komutu (KURULUM.md Adim 3)");
+#endif
 
 // ---------------- Denetim görevi (sürüş + tarama) ----------------
 static volatile float cmd_v = 0, cmd_w = 0;
@@ -85,11 +98,13 @@ static rcl_allocator_t allocator;
 static rclc_support_t support;
 static rcl_node_t node;
 static rclc_executor_t executor;
-static rcl_publisher_t pub_scan, pub_odom, pub_mesafe, pub_pil;
+static rcl_publisher_t pub_scan, pub_odom, pub_mesafe[donanim::TOF_SAYI], pub_pil, pub_kamera;
 static rcl_subscription_t sub_cmd, sub_tara;
 static sensor_msgs__msg__LaserScan msg_scan;
 static nav_msgs__msg__Odometry msg_odom;
-static sensor_msgs__msg__Range msg_mesafe;
+static sensor_msgs__msg__Range msg_mesafe[donanim::TOF_SAYI];
+static std_msgs__msg__String msg_kamera;
+static char kamera_url[48];
 static std_msgs__msg__Float32 msg_pil;
 static geometry_msgs__msg__Twist msg_cmd;
 static std_msgs__msg__Empty msg_tara;
@@ -136,11 +151,17 @@ static void mesajlari_hazirla() {
   const double kov[6] = {1e-3, 1e-3, 1e6, 1e6, 1e6, 1e-2};   // x y z yuvarlanma yunuslama sapma
   for (int i = 0; i < 6; i++) msg_odom.pose.covariance[i * 7] = msg_odom.twist.covariance[i * 7] = kov[i];
 
-  metin_ata(msg_mesafe.header.frame_id, "lazer_link");
-  msg_mesafe.radiation_type = sensor_msgs__msg__Range__INFRARED;
-  msg_mesafe.field_of_view = TOF_GORUS_ACISI_DER * DEG_TO_RAD;
-  msg_mesafe.min_range = TOF_MIN_M;
-  msg_mesafe.max_range = TOF_MAKS_M;
+  static const char *const cerceve[donanim::TOF_SAYI] = {"tof_on_link", "tof_sol_link", "tof_sag_link"};
+  for (int i = 0; i < donanim::TOF_SAYI; i++) {
+    metin_ata(msg_mesafe[i].header.frame_id, cerceve[i]);
+    msg_mesafe[i].radiation_type = sensor_msgs__msg__Range__INFRARED;
+    msg_mesafe[i].field_of_view = TOF_GORUS_ACISI_DER * DEG_TO_RAD;
+    msg_mesafe[i].min_range = TOF_MIN_M;
+    msg_mesafe[i].max_range = TOF_MAKS_M;
+  }
+  msg_kamera.data.data = kamera_url;
+  msg_kamera.data.capacity = sizeof kamera_url;
+  msg_kamera.data.size = 0;
 }
 
 static void odom_yayinla(const builtin_interfaces__msg__Time &t) {
@@ -168,7 +189,8 @@ static void odom_yayinla(const builtin_interfaces__msg__Time &t) {
   } while (0)
 
 static bool varliklari_olustur() {
-  pub_scan = pub_odom = pub_mesafe = pub_pil = rcl_get_zero_initialized_publisher();
+  pub_scan = pub_odom = pub_pil = pub_kamera = rcl_get_zero_initialized_publisher();
+  for (auto &p : pub_mesafe) p = rcl_get_zero_initialized_publisher();
   sub_cmd = sub_tara = rcl_get_zero_initialized_subscription();
   node = rcl_get_zero_initialized_node();
   executor = rclc_executor_get_zero_initialized_executor();
@@ -178,7 +200,10 @@ static bool varliklari_olustur() {
   // /scan ve /odom 512 baytlık UDP paketine sığmaz: parçalanabilsin diye güvenilir (varsayılan) QoS.
   KONTROL(rclc_publisher_init_default(&pub_scan, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, LaserScan), "scan"));
   KONTROL(rclc_publisher_init_default(&pub_odom, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(nav_msgs, msg, Odometry), "odom"));
-  KONTROL(rclc_publisher_init_best_effort(&pub_mesafe, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Range), "mesafe"));
+  static const char *const konu[donanim::TOF_SAYI] = {"mesafe", "mesafe_sol", "mesafe_sag"};
+  for (int i = 0; i < donanim::TOF_SAYI; i++)
+    KONTROL(rclc_publisher_init_best_effort(&pub_mesafe[i], &node, ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Range), konu[i]));
+  KONTROL(rclc_publisher_init_default(&pub_kamera, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String), "kamera/url"));
   KONTROL(rclc_publisher_init_best_effort(&pub_pil, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Float32), "pil"));
   KONTROL(rclc_subscription_init_default(&sub_cmd, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(geometry_msgs, msg, Twist), "cmd_vel"));
   KONTROL(rclc_subscription_init_default(&sub_tara, &node, ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Empty), "tara"));
@@ -194,7 +219,8 @@ static void varliklari_yok_et() {
   (void)rmw_uros_set_context_entity_destroy_session_timeout(rmw_context, 0);
   (void)rcl_publisher_fini(&pub_scan, &node);
   (void)rcl_publisher_fini(&pub_odom, &node);
-  (void)rcl_publisher_fini(&pub_mesafe, &node);
+  for (auto &p : pub_mesafe) (void)rcl_publisher_fini(&p, &node);
+  (void)rcl_publisher_fini(&pub_kamera, &node);
   (void)rcl_publisher_fini(&pub_pil, &node);
   (void)rcl_subscription_fini(&sub_cmd, &node);
   (void)rcl_subscription_fini(&sub_tara, &node);
@@ -209,10 +235,11 @@ static Baglanti baglanti = Baglanti::AJAN_BEKLE;
 static void durum_yaz() {
   surus::Konum k = surus::konum();
   const char *b[] = {"ajan bekleniyor", "ajan bulundu", "BAĞLI", "koptu"};
-  Serial.printf("Wi-Fi %s (IP %s) | ROS %s | pil %.2f V | x %.2f y %.2f yön %.0f° | ön %.3f m | tarama %d\n",
+  Serial.printf("Wi-Fi %s (IP %s) | ROS %s | pil %.2f V | x %.2f y %.2f yön %.0f° | ön %.3f sol %.3f sağ %.3f m | tarama %d\n",
                 WiFi.status() == WL_CONNECTED ? "bağlı" : "YOK", WiFi.localIP().toString().c_str(),
-                b[(int)baglanti], donanim::pil_volt(), k.x, k.y, k.teta * RAD_TO_DEG, tarama::son_mesafe(),
-                (int)tarama::durum());
+                b[(int)baglanti], donanim::pil_volt(), k.x, k.y, k.teta * RAD_TO_DEG, tarama::son_mesafe(donanim::TOF_ON),
+                tarama::son_mesafe(donanim::TOF_SOL), tarama::son_mesafe(donanim::TOF_SAG), (int)tarama::durum());
+  kamera::durum_yaz(Serial);
 }
 
 static void seri_komut() {
@@ -229,7 +256,10 @@ void setup() {
   Serial.println("\n=== RosCar v2 micro-ROS ===");
   donanim::i2c_baslat();
   donanim::i2c_tara(Serial);
-  Serial.println(donanim::tof_baslat() ? "VL53L0X: açıldı" : "VL53L0X: AÇILMADI (tarama yapılamaz)");
+  if (!donanim::tof_baslat(&Serial)) Serial.println("VL53L0X: HİÇBİRİ AÇILMADI (tarama yapılamaz)");
+  donanim::i2c_tara(Serial);
+  kamera::baslat();
+  kamera::wifi_ver(WIFI_ADI, WIFI_SIFRE);           // kamera aynı ağa katılır
   Serial.println("Gyro sapması ölçülüyor: aracı kıpırdatma...");
   surus::baslat(Serial);
   xTaskCreatePinnedToCore(denetim_gorevi, "denetim", 8192, NULL, 5, NULL, 1);
@@ -244,9 +274,10 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t t_ping = 0, t_odom = 0, t_mesafe = 0, t_pil = 0, t_durum = 0, t_esitle = 0;
+  static uint32_t t_ping = 0, t_odom = 0, t_mesafe = 0, t_pil = 0, t_durum = 0, t_esitle = 0, t_kamera = 0;
   uint32_t simdi = millis();
   seri_komut();
+  kamera::guncelle();
   if (simdi - t_durum > 5000) { t_durum = simdi; durum_yaz(); }
 
   switch (baglanti) {
@@ -294,11 +325,20 @@ void loop() {
       if (simdi - t_odom >= 50) { t_odom = simdi; odom_yayinla(zaman()); }
       if (simdi - t_mesafe >= 100) {
         t_mesafe = simdi;
-        float m = tarama::son_mesafe();
-        if (!isnan(m)) {
-          msg_mesafe.header.stamp = zaman();
-          msg_mesafe.range = m;
-          (void)rcl_publish(&pub_mesafe, &msg_mesafe, NULL);
+        for (int i = 0; i < donanim::TOF_SAYI; i++) {
+          float m = tarama::son_mesafe(i);
+          if (!donanim::tof_var(i) || isnan(m)) continue;
+          msg_mesafe[i].header.stamp = zaman();
+          msg_mesafe[i].range = m;
+          (void)rcl_publish(&pub_mesafe[i], &msg_mesafe[i], NULL);
+        }
+      }
+      if (simdi - t_kamera >= 2000) {
+        t_kamera = simdi;
+        if (kamera::ip()[0]) {
+          snprintf(kamera_url, sizeof kamera_url, "http://%s:81/stream", kamera::ip());
+          msg_kamera.data.size = strlen(kamera_url);
+          (void)rcl_publish(&pub_kamera, &msg_kamera, NULL);
         }
       }
       if (simdi - t_pil >= 2000) {

@@ -1,4 +1,4 @@
-# RosCar v2 — tek VL53L0X ile dönerek harita (micro-ROS, Wi-Fi)
+# RosCar v2 — VL53L0X'lerle (1 ya da 3) dönerek harita (micro-ROS, Wi-Fi)
 
 Robot bir yerde durur, yerinde ~370° döner. Dönerken önündeki VL53L0X'in her ölçümünü o anki yönle
 (LSM6DS3 gyro) eşleyip 360°'lik bir "lazer taraması" (`/scan`) yapar. Bilgisayardaki `slam_toolbox`
@@ -12,14 +12,16 @@ ESP32-S3 (roscar_mikroros)  ──Wi-Fi/UDP 8888──>  micro-ROS ajanı ──
 
 | Klasör | Ne |
 |---|---|
-| `roscar_mikroros/` | ESP32-S3 yazılımı (PlatformIO). `-e test`: donanım testi ve ölçüm, `-e roscar`: micro-ROS |
+| `roscar_mikroros/` | ESP32-S3 yazılımı (PlatformIO). `-e test`: donanım testi ve ölçüm, `-e roscar`: micro-ROS, `-e roscar_algi`: micro-ROS yalnız kamera + 3 sensör |
 | `roscar_mikroros/include/ayarlar.h` | **Tüm sabitler.** "⚠ ÖLÇ" yazanları Adım 3'te bulup buraya yazacaksın |
 | `roscar_mikroros/araclar/tarama_ciz.py` | ROS'suz tarama denemesi, Windows'ta çizer |
 | `ros2_ws/src/roscar_harita/` | ROS 2 paketi: launch, slam ayarları, RViz görünümü |
 
 ---
 
-## Adım 1 — VL53L0X bağlantısı (tek sensör)
+## Adım 1 — VL53L0X'ler ve kamera bağlantısı
+
+Resimli kablo haritası: `kicad/uretim/kablo_tof_kamera.png` (pin sıraları kartın KiCad dosyasından).
 
 Sensör **ön** yuvaya, kartta **J1**'e (VL53L0X ön, 4'lü Dupont) takılır. LSM6DS3 ile aynı I2C hattını paylaşır.
 
@@ -33,7 +35,34 @@ Sensör **ön** yuvaya, kartta **J1**'e (VL53L0X ön, 4'lü Dupont) takılır. L
 | GPIO1 / INT | boş | kullanılmıyor |
 
 Kart yerine breadboard'la deniyorsan aynı GPIO'lar. LSM6DS3: 3V3, GND, SCL→48, SDA→47, CS→3V3, SA0→GND (adres 0x6A).
-Yan yuvalar (J7/J8) boş kalır; yazılım XSHUT_L/R (GPIO40/39) uçlarını LOW tutar, oraya sensör takılıysa kapalı kalır.
+**Yan sensörler (isteğe bağlı, 2026-12-17):** sol → **J7**, sağ → **J8** (5'li Dupont, kartta pin 1 arkada):
+XSHUT, VIN(3V3), SCL, SDA, GND. Modülün XSHUT ucu bu kez **bağlanır**. Üçü de 0x29 ile açılır; yazılım
+açılışta yanları XSHUT (GPIO40 / 39) ile kapatıp sırayla açar ve adres verir: **ön 0x30, sol 0x31, sağ 0x32**.
+Hangisi takılıysa o kullanılır; üçü de varsa dönerek tarama 370° yerine ~200° döner. Test yazılımında `i` adresleri,
+`m` üç sütun ölçümü gösterir; kabloyu sonradan taktıysan `b` yeniden açar. Yan sensör açılmıyorsa `j`: her yan
+sensörün XSHUT telinin ESP'ye ulaşıp ulaşmadığını ve 0x29'da cevap verip vermediğini ayrı ayrı yazar (2026-12-18:
+sağ sensörde J8 SHUT ↔ GPIO39 kopukluğunu bu buldu; düzeltilince üçü de açıldı).
+
+**Kamera (J4, 4'lü Dupont, kartta pin 1 ÖNDE):**
+
+| J4 pini | Kamera kartı (Freenove ESP32-S3 CAM) | Not |
+|---|---|---|
+| 1 · 5V | **5V** (sol sıra, en alt) | Kamera USB'den bilgisayara takılıyken bu teli **takma** (iki 5 V kaynağı) |
+| 2 · GND | **GND** (sağ sıra, en alt) | |
+| 3 · RX (ESP GPIO41) | **GPIO21** = kamera TX (sağ sıra, alttan 4.) | çapraz: TX → RX |
+| 4 · TX (ESP GPIO42) | **GPIO14** = kamera RX (sol sıra, alttan 2.) | |
+
+Sol/sağ: kamera kartına üstten, USB girişleri aşağıda bakınca. GPIO14 / GPIO21 boş pinler ✔ Freenove
+"ESP32-S3 Pinout.pdf" (kamera, SD kart, PSRAM kullanmıyor). Kartın TX/RX yazılı pinleri (GPIO43/44) kullanılmaz:
+CH343 USB-seri çipine bağlılar. Kamerada `kamera/kamera_seri` (2026-12-17 sürümü) yüklü olmalı:
+ana kart açılınca Wi-Fi ağ adını/şifresini kameraya UART'tan yollar, kamera aynı ağa katılır ve görüntüyü
+`http://<kamera IP>:81/stream` adresinden verir. Test yazılımında `c` kamera durumunu ve IP'sini gösterir.
+
+Wi-Fi'siz de kare alınabilir: test yazılımında `f` tek kare, `f+` sürekli, `f-` dur. Kamera kareyi J4'ten
+(921600 baud) ana karta yollar, ana kart USB'ye aynı "RCAM" biçiminde aktarır; bilgisayardaki
+`roscar_kamera` paketinin kare çözücüsü (`kaynak.py`, RcamCozucu) bu biçimi okur. ⚠ ROS düğümü bunu henüz
+kullanamıyor: launch dosyasında `baud` ayarı yok ve düğüm açılışta `f+` yollamıyor (eklenmedi). Ana kartın USB'si 115200 olduğu için yalnız ~2 kare/s gelir (2026-12-18 ölçüldü: 20 s'de 41 kare);
+akıcı görüntü için Wi-Fi akışı kullanılır. ⚠ Kamera J4'ten beslenmek için J5'e 5 V gerekir (W1 köprüsü çıkarıldı).
 
 Sensörün yeri yazılımda: dönme merkezinin (iki teker ekseninin ortası) **5,2 cm önünde, 4,7 cm yukarıda** (`TOF_X_M`, `TOF_Z_M`).
 Kapağı farklı bastıysan cetvelle ölç ve `ayarlar.h`'de düzelt.
@@ -51,8 +80,10 @@ pio run -e test -t upload
 pio device monitor
 ```
 
-Kart DevKitC'nin **UART** yazılı USB girişinden takılı olsun. Kamera kartı başka bir COM'da; hangisi olduğunu
-`pio device list` gösterir, gerekirse `--upload-port COM5` ekle.
+Kart DevKitC'nin **UART** yazılı USB girişinden takılı olsun. Yalnız **USB** yazılı (doğal) girişten takılıysa
+(Windows'ta "USB Seri Cihaz", 303A:1001) yükleme yine olur ama `test` çıktısı görünmez: onun yerine
+`pio run -e test_usb -t upload` kullan. Kamera kartı başka bir COM'da; hangisi olduğunu `pio device list` gösterir,
+gerekirse `--upload-port COM5` ekle.
 
 ---
 
@@ -107,6 +138,107 @@ pio run -e web -t upload
    - Hız rampalıdır, ani değişmez.
 
 İleri tuşunda araç geri gidiyorsa `ayarlar.h` içinde o tarafın `*_MOTOR_TERS` değerini `true` yap ve yeniden yükle.
+
+---
+
+## Ubuntu'da yalnız kamera + 3 VL53L0X (ROS 2 Jazzy, motorsuz) — 2026-12-18
+
+Kartta denendi (2026-12-18, `test` yazılımı): üç VL53L0X açılıyor (ön 0x30, sol 0x31, sağ 0x32) ve kararlı ölçüyor;
+kamera J4'ten ana kartla iki yönde konuşuyor, ana kartın verdiği Wi-Fi'ye katılıp IP alıyor; ana kart `f` ile
+kameradan kare çekebiliyor. **ROS 2 tarafı Ubuntu'da hiç çalıştırılmadı** (aşağıdaki her adım ilk kez denenecek).
+
+**Donanım düzeni**
+
+| Parça | Bağlantı |
+|---|---|
+| Ön VL53L0X | J1 (adres yazılımla 0x30) |
+| Sol / sağ VL53L0X (TOF200C) | J7 / J8: XSHUT→SHUT, 3V3→VIN, SCL, SDA, GND; INT boş. Modül üstündeki yazıya göre tak |
+| Kamera (Freenove ESP32-S3 CAM) | J4: kamera **GPIO21 (TX) → J4-3**, kamera **GPIO14 (RX) ← J4-4**, GND; 5V aşağıya bak |
+| Ana ESP | Ubuntu'ya USB (yalnız yükleme ve seri izleme için; ROS bağlantısı Wi-Fi'den) |
+
+Kameranın beslemesi — **iki yoldan yalnız biri**:
+- **Kameranın kendi USB'si** (CH343 girişi): J4'ün **5V teli çıkarılmış** olmalı. Takılı kalırsa kameranın USB'si
+  karttaki 5 V hattını (motor sürücü, kondansatörler) besler.
+- **Pil J5'te, SW1 kapalı**: J4'ün 5V teli takılı, kameranın USB'si çıkarılmış.
+
+Ana ESP'nin 5V pini karttaki 5 V hattına bağlı değil (W1 köprüsü çıkarıldı, 2026-12-18): yalnız ana ESP'nin USB'si
+takılıyken J4'te 5 V **yoktur**. Bu yüzden ana ESP'nin USB'si ile pil aynı anda takılabilir.
+
+**1. Wi-Fi dosyası** (`roscar_mikroros/include/wifi_bilgi.h`; `.gitignore`'da, GitHub'a gitmez)
+
+`wifi_bilgi_ornek.h`'yi `wifi_bilgi.h` adıyla kopyala ve doldur:
+- `WIFI_ADI` / `WIFI_SIFRE`: Ubuntu bilgisayarının bağlı olduğu ağ, **2,4 GHz** (ESP32 5 GHz'e bağlanamaz;
+  modemin iki bandı aynı addaysa genelde sorun olmaz, ayrı adlıysa 2,4 GHz olanı yaz).
+- `AJAN_IP`: Ubuntu'nun IP'si virgülle, ör. `#define AJAN_IP 192, 168, 1, 34` (`hostname -I`).
+
+Ana kart bu ağın adını/şifresini kameraya J4'ten yollar; kamera da aynı ağa katılır (kameraya ayrı dosya gerekmez).
+
+**2. Yazılımlar**
+
+```bash
+pip install --user --break-system-packages platformio
+cd roscar_v2/yazilim/roscar_mikroros
+pio run -e roscar_algi -t upload --upload-port /dev/ttyACM0     # ana ESP (port: ls /dev/ttyACM* /dev/ttyUSB*)
+pio device monitor                                              # "Wi-Fi bağlı, robotun IP'si ..." görülmeli
+```
+
+`roscar_algi` = `roscar` yazılımının motor ayarları ölçülmeden derlenen hali: kamera, üç mesafe ve `/kamera/url`
+yayınlanır; `/cmd_vel` ve `/tara` yok sayılır, `/scan` gelmez. İlk derleme micro-ROS'u kaynaktan kurar (10–20 dk).
+
+Kamera kartında 2026-12-18 `kamera_seri` yüklü (J4 921600 baud, `F` ile kare, durum satırı). Yeniden yüklemek
+gerekirse Arduino IDE / arduino-cli, kart `esp32:esp32:esp32s3`, `PSRAM=opi, FlashSize=16M,
+PartitionScheme=app3M_fat9M_16MB, CDCOnBoot=default` (robotta bu; `cdc` ile derlenen sürüm USB'siz ana karta satır
+yollamadı ⚠ sebebi doğrulanmadı).
+
+**3. ROS 2 paketleri** (Adım 5 ve Adım 6'daki `apt`/`pip`/model kurulumu, sonra)
+
+```bash
+cd ~/ros2_ws && colcon build && source install/setup.bash
+```
+
+**4. Çalıştır** (her terminalde önce `source /opt/ros/jazzy/setup.bash && source ~/ros2_ws/install/setup.bash`)
+
+```bash
+# 1) micro-ROS ajanı: ana ESP buna bağlanır (seri monitörde "ROS 2 ajanına bağlandı")
+docker run -it --rm --net=host microros/micro-ros-agent:jazzy udp4 --port 8888 -v4
+
+# 2) mesafeler (m; sensor_msgs/Range, 10 Hz) ve kamera adresi
+ros2 topic echo /mesafe          # ön
+ros2 topic echo /mesafe_sol
+ros2 topic echo /mesafe_sag
+ros2 topic echo --once /kamera/url     # ör. data: http://192.168.1.57:81/stream
+
+# 3) kamera + nesne tanıma; yalnız bardak görülünce resim yayınla ve klasöre kaydet
+ros2 launch roscar_kamera kamera.launch.py kaynak:=http url:=http://<kamera IP>:81/stream \
+     aranan:=bardak kayit:=~/roscar_bulunan
+ros2 run rqt_image_view rqt_image_view /kamera/bulunan/compressed       # yalnız bardak resimleri
+ros2 run rqt_image_view rqt_image_view /kamera/tespit_resmi/compressed  # bütün tespitler, canlı
+```
+
+| Konu | Mesaj | Ne |
+|---|---|---|
+| `/mesafe`, `/mesafe_sol`, `/mesafe_sag` | `sensor_msgs/Range` | ön / sol / sağ VL53L0X, metre; çerçeve `tof_on_link` / `tof_sol_link` / `tof_sag_link` |
+| `/kamera/url` | `std_msgs/String` | kameranın akış adresi (2 s'de bir) |
+| `/kamera/image/compressed` | `sensor_msgs/CompressedImage` | kamera kareleri (JPEG, 320×240) |
+| `/kamera/tespitler` | `vision_msgs/Detection2DArray` | her karedeki nesneler; `class_id` Türkçe ad (ör. `bardak`) |
+| `/kamera/bulunan/compressed` | `sensor_msgs/CompressedImage` | yalnız `aranan` türü görülünce kutulu JPEG, en sık `aralik_s` (2 s) |
+| `/pil` | `std_msgs/Float32` | pil gerilimi (pil takılı değilse 0) |
+
+- `aranan:=bardak,şişe` gibi virgülle birden çok tür verilebilir; adlar `roscar_kamera/nanodet.py` içindeki `COCO_TR`
+  listesinden (yanlış ad yazılırsa düğüm açılışta söyler). Her bulunuşta terminale `BULUNDU: bardak %80 -> <dosya>`.
+- Tek seferlik bakış (ROS'suz): tarayıcıda `http://<kamera IP>:81` (canlı) ya da `:81/jpg` (tek kare).
+- Kamerayı kendi USB'siyle Ubuntu'ya takarsan (5V teli çıkarılmış) Wi-Fi'siz de olur:
+  `ros2 launch roscar_kamera kamera.launch.py port:=/dev/ttyACM1 aranan:=bardak` (CH343 girişi, 2 Mbaud;
+  hangi `ttyACM` olduğu `ls /dev/serial/by-id/` ile görülür).
+
+⚠ Doğrulanmamış (ilk Ubuntu denemesinde bakılacak):
+- `roscar_algi` / `roscar` hiç derlenmedi (micro-ROS bu Windows bilgisayarda derlenemiyor).
+- Kameranın ev ağına katılması: 2026-12-18'de yalnız ana kartın kendi ağına (`web` yazılımı) katıldı; dosyadaki eski
+  ev ağı çevrede yoktu. Seri monitörde `Kamera: bağlı ... Wi-Fi bagli, IP ...` görülmeli. `baglaniyor(1,..)` =
+  ağ bulunamadı (ad yanlış / 5 GHz), `(4,..)` = bağlanamadı (şifre?).
+- Görülen hız: Wi-Fi akışında ~11 kare/s bekleniyor, ölçülmedi. Bardak tanıma güveni düşük çıktı (%45; görüntü yan
+  dönük ve morumsu, beyaz ayarı kapalı): kamerayı dik tut, gerekirse `esik:=0.3`.
+- Kamera J4'ten pille beslenince Wi-Fi açılışında besleme çöküyor mu (daha önce USB'den ortak beslemede çökmüştü).
 
 ---
 
@@ -184,9 +316,10 @@ mkdir -p ~/roscar_modeller && wget -O ~/roscar_modeller/nanodet_2022nov.onnx \
 cd ~/ros2_ws && colcon build --packages-select roscar_kamera && source install/setup.bash
 ```
 
-**a) USB kablosuyla (masada, önerilen ilk deneme).** Kamerada `kamera/kamera_seri` yüklü olmalı
-(`CDCOnBoot=cdc` ile derlenmiş hali kartın doğal USB portundan yollar; şu an kartta bu var). Kartın **doğal USB**
-girişini Ubuntu'ya tak; port `/dev/ttyACM0` olur (`ls /dev/ttyACM*`).
+**a) USB kablosuyla (masada, önerilen ilk deneme).** Kamerada `kamera/kamera_seri` yüklü olmalı. 2026-12-18'den
+beri kartta `CDCOnBoot=default` ile derlenmiş hali var: kareleri kartın **CH343 ("UART")** USB girişinden 2 Mbaud
+yollar. O girişi Ubuntu'ya tak; port `ls /dev/serial/by-id/` ile görülür (genelde `/dev/ttyACM0`). Bu sırada J4'ün
+5V telini çıkar.
 
 ```bash
 ros2 launch roscar_kamera kamera.launch.py                     # port:=/dev/ttyACM1 gerekirse
@@ -195,8 +328,13 @@ ros2 topic echo /kamera/tespitler                              # üçüncü term
 ros2 topic hz /kamera/image/compressed                         # ~11 olmalı
 ```
 
-**b) Wi-Fi ile (robot gezerken).** Kameraya `kamera/CameraWebServer` yükle (`wifi_bilgi.h`'yi doldur, aynı ağ);
-seri monitörde yazan IP ile:
+**b) Wi-Fi ile (robot gezerken).** Kamera J4'e takılı ve `kamera_seri` (2026-12-17) yüklüyse ana kart ona
+kendi Wi-Fi bilgisini yollar; ayrı şifre dosyası gerekmez. Ana kartta `roscar` yazılımı çalışırken adres
+`/kamera/url` konusunda yayınlanır:
+
+```bash
+ros2 topic echo --once /kamera/url        # ör. data: http://192.168.1.57:81/stream
+```
 
 ```bash
 ros2 launch roscar_kamera kamera.launch.py kaynak:=http url:=http://<kamera IP>:81/stream
@@ -210,8 +348,11 @@ Bilgisayarda ROS'suz test: paket klasöründe `python3 -m pytest test` (seri çe
 ⚠ Bu adımda doğrulanmamış:
 - Düğümler ROS'ta hiç çalıştırılmadı (Windows'ta ROS yok). ROS'suz parçalar denendi: seri okuyucu gerçek kamerayla
   (45 kare / 4 s), model 20 ms / kare, Wi-Fi okuyucu `CameraWebServer` biçiminde sahte akışla (`test/`).
-- `CameraWebServer` (Wi-Fi) yazılımında 2026-12-16 beyaz dengesi ve yazılım pozlaması **yok**; yalnız
-  `kamera_seri`'de var. Wi-Fi'de renk kayık ve parlaklık titrek olabilir.
+- Ana kartla UART bağlantısı 2026-12-18'de kartta denendi (iki yön, 921600 baud, `f` ile kare); Wi-Fi akışı ana
+  kartın kendi ağında IP aldı, ev ağında ve ROS'ta denenmedi.
+  Eski `CameraWebServer`'da 2026-12-16 kalibrasyonu yok; artık gerekmiyor.
+- `roscar` (micro-ROS) yazılımındaki yan sensör ve `/kamera/url` eklemeleri bu bilgisayarda derlenemedi
+  (micro-ROS kütüphanesi Ubuntu'da derlenecek). `test` / `test_usb` / `web` derlendi.
 - Hazır model labirent şekil kartlarını (daire/üçgen/kare/artı) tanımaz; onlar FOMO işi (`kamera/FOMO_REHBER.md`).
 
 ---

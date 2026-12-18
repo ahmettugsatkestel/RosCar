@@ -8,7 +8,11 @@
 #include "donanim.h"
 #include "surus.h"
 #include "tarama.h"
+#include "kamera.h"
 #include <Wire.h>
+#if __has_include("wifi_bilgi.h")
+#include "wifi_bilgi.h"                              // varsa kamera aynı ağa bağlanır (yalnız görüntü için)
+#endif
 using namespace donanim;
 
 static const float METRE_DARBE = ENKODER_DARBE_TUR > 0 ? 3.14159265f * TEKER_CAP_M / ENKODER_DARBE_TUR : 0;
@@ -20,9 +24,14 @@ static float son_donus_gyro = 0, son_donus_enk = 0, son_gidis_odo = 0;
 static void yardim() {
   Serial.println(R"(
 --- RosCar test komutları ---
- i            I2C tara (0x29 VL53L0X, 0x6A LSM6DS3 görünmeli)
+ i            I2C tara (0x30/0x31/0x32 VL53L0X ön/sol/sağ, 0x6A LSM6DS3 görünmeli)
  k            I2C hattını 15 s izle (SDA/SCL boşta 1 olmalı)
- m            VL53L0X: 20 ölçüm
+ m            VL53L0X'ler: 20 satır ölçüm (ön / sol / sağ)
+ b            VL53L0X'leri yeniden aç (kablo sonradan takıldıysa)
+ j            yan sensör teşhisi: XSHUT teli ve 0x29 cevabı (sol/sağ ayrı)
+ c            kamera bağlantısı (J4): durum, IP, kare hızı
+ c <komut>    kameraya ayar komutu yolla (ör. c k parlak 50)
+ f / f+ / f-  kameradan J4 ile kare al: tek / sürekli / dur (USB'ye RCAM olarak)
  g            gyro: 15 s yön göster. Aracı elle SOLA (saat yönü tersine) 90° çevir -> +90 olmalı
  e            enkoder: 20 s sayıları göster. Tekeri elle İLERİ 10 tur çevir -> sayı/10 = ENKODER_DARBE_TUR
  s [yüzde]    sol motor 1 s (vars. 30). Teker İLERİ dönmeli, sayı ARTMALI
@@ -55,13 +64,32 @@ static void bekle_guncelle(uint32_t ms) {
   while (millis() - t < ms) { surus::guncelle(); tarama::guncelle(); delay(1); }
 }
 
+static void mesafe_yaz(float r) {
+  if (isinf(r)) Serial.print("     >1200");
+  else if (isnan(r)) Serial.print("      HATA");
+  else Serial.printf("%10.0f", r * 1000);
+}
+
 static void test_mesafe() {
-  if (!tof_var()) { Serial.println("VL53L0X açılmadı: 'i' ile bak, KURULUM.md 'sensör bulunamadı'"); return; }
-  for (int i = 0; i < 20;) {
-    if (tof_hazir()) { float r = tof_oku(); Serial.printf("  %2d: %s\n", ++i, isinf(r) ? "menzil dışı (>1,2 m)" : isnan(r) ? "HATA/zaman aşımı" : String(r * 1000, 0).c_str()); }
+  if (!tof_sayisi()) { Serial.println("VL53L0X açılmadı: 'i' ile bak, 'b' ile yeniden aç, KURULUM.md 'sensör bulunamadı'"); return; }
+  Serial.println("         ön       sol       sağ   (mm; elini 10 cm'ye koy: ~100)");
+  float son[TOF_SAYI] = {NAN, NAN, NAN};
+  for (int satir = 0; satir < 20;) {
+    bool yeni = false;
+    for (int i = 0; i < TOF_SAYI; i++)
+      if (tof_hazir(i)) { son[i] = tof_oku(i); yeni = true; }
+    static uint32_t t = 0;
+    if (yeni && millis() - t >= 100) {
+      t = millis();
+      Serial.printf("  %2d", ++satir);
+      for (int i = 0; i < TOF_SAYI; i++) {
+        if (tof_var(i)) mesafe_yaz(son[i]);
+        else Serial.print("       yok");
+      }
+      Serial.println();
+    }
     delay(2);
   }
-  Serial.println("  (mm). Elini 10 cm'ye koy: ~100 çıkmalı.");
 }
 
 static void test_gyro() {
@@ -209,14 +237,18 @@ void setup() {
   Serial.println("I2C taranıyor...");
   Serial.flush();
   i2c_tara(Serial);
-  Serial.println("VL53L0X açılıyor...");
+  Serial.println("VL53L0X'ler açılıyor...");
   Serial.flush();
-  if (tof_baslat()) Serial.println("VL53L0X: açıldı");
-  else Serial.printf("VL53L0X: AÇILMADI (%s)\n", tof_hata());
+  tof_baslat(&Serial);
+  i2c_tara(Serial);
   Serial.println("Motor / enkoder / IMU açılıyor...");
   Serial.flush();
   surus::baslat(Serial);
   Serial.printf("Pil: %.2f V\n", pil_volt());
+  kamera::baslat();
+#ifdef WIFI_ADI
+  kamera::wifi_ver(WIFI_ADI, WIFI_SIFRE);           // kamera ev ağına bağlanır; 'c' IP'sini gösterir
+#endif
   yardim();
 }
 
@@ -229,6 +261,28 @@ static void hat_izle() {
   Serial.println("Bitti. Hat 1 ise EN/RST'ye bas (kart yeniden başlasın).");
 }
 
+// Yan sensör teşhisi: XSHUT hattı modüle ulaşıyor mu, modül 0x29'da cevap veriyor mu (sol = kontrol).
+static bool adres_cevap(uint8_t a) { Wire.beginTransmission(a); return Wire.endTransmission() == 0; }
+static void test_xshut() {
+  const int pin[2] = {PIN_XSHUT_L, PIN_XSHUT_R};
+  const char *ad[2] = {"sol (J7, GPIO40)", "sağ (J8, GPIO39)"};
+  for (int i = 0; i < 2; i++) {
+    pinMode(pin[i], INPUT_PULLDOWN); delay(20); int asagi = digitalRead(pin[i]);
+    pinMode(pin[i], INPUT_PULLUP);   delay(20); int yukari = digitalRead(pin[i]);
+    Serial.printf("XSHUT %s: iç pull-down ile %d, pull-up ile %d  -> %s\n", ad[i], asagi, yukari,
+                  asagi ? "modülün kendi pull-up'ı görülüyor: XSHUT teli ve modül beslemesi bağlı"
+                        : "modül pull-up'ı görülmüyor: XSHUT teli kopuk / modülde pull-up yok / modül beslenmiyor");
+  }
+  for (int i = 0; i < 2; i++) { pinMode(pin[i], OUTPUT); digitalWrite(pin[i], LOW); }
+  delay(20);
+  Serial.printf("İkisi de LOW: 0x29 %s\n", adres_cevap(0x29) ? "CEVAP VAR (bir yan sensör kapanmıyor!)" : "sessiz (doğru)");
+  for (int i = 0; i < 2; i++) {
+    digitalWrite(pin[i], HIGH); delay(20);
+    Serial.printf("Yalnız %s HIGH: 0x29 %s\n", ad[i], adres_cevap(0x29) ? "CEVAP VAR (sensör canlı)" : "sessiz");
+    digitalWrite(pin[i], LOW); delay(10);
+  }
+}
+
 void loop() {
   String s;
   if (hat_bozuk) {                                   // yalnız hat izleme
@@ -239,6 +293,26 @@ void loop() {
   }
   surus::guncelle();
   tarama::guncelle();
+  kamera::guncelle();
+  {                                                  // kameranın yeni (DURUM dışı) satırlarını göster
+    static char onceki[160] = "";
+    if (strcmp(onceki, kamera::son_satir())) { strlcpy(onceki, kamera::son_satir(), sizeof onceki); Serial.printf("[kamera] %s\n", onceki); }
+  }
+  // Kare aktarımı: kameradan J4 ile gelen JPEG'i USB'ye aynen ("RCAM" + uzunluk + JPEG) yolla.
+  static int kare_kip = 0;                           // 0 kapalı, 1 tek kare, 2 sürekli
+  static uint32_t kare_t = 0;
+  if (kare_kip && kamera::kare_hazir()) {
+    uint32_t n = kamera::kare_boy();
+    const uint8_t bas[8] = {'R', 'C', 'A', 'M', (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24)};
+    Serial.write(bas, 8);
+    Serial.write(kamera::kare(), n);
+    Serial.printf("\n[kare] %u bayt yollandı\n", (unsigned)n);
+    kamera::kare_birak();
+    if (kare_kip == 1) kare_kip = 0; else { kamera::kare_iste(); kare_t = millis(); }
+  } else if (kare_kip && millis() - kare_t > 2000) {  // cevap yok: yeniden iste
+    Serial.printf("[kare] kameradan kare gelmedi (bozuk %u)\n", (unsigned)kamera::kare_bozuk());
+    kamera::kare_iste(); kare_t = millis();
+  }
   s = satir_oku();
   if (!s.length()) return;
   s.trim();
@@ -250,6 +324,17 @@ void loop() {
     case 'i': i2c_tara(Serial); break;
     case 'k': Wire.end(); hat_izle(); i2c_baslat(); break;
     case 'm': test_mesafe(); break;
+    case 'b': tof_baslat(&Serial); break;
+    case 'f':                                       // f = tek kare, f+ = sürekli, f- = dur
+      kare_kip = s[1] == '+' ? 2 : s[1] == '-' ? 0 : 1;
+      if (kare_kip) { kamera::kare_iste(); kare_t = millis(); }
+      Serial.println(kare_kip ? "  kameradan kare isteniyor (J4)" : "  kare aktarımı durdu");
+      break;
+    case 'j': test_xshut(); tof_baslat(&Serial); break;
+    case 'c':
+      if (s.length() > 2) { kamera::gonder(s.c_str() + 2); Serial.println("  kameraya yollandı; yanıt [kamera] satırında"); }
+      else kamera::durum_yaz(Serial);
+      break;
     case 'g': test_gyro(); break;
     case 'e': test_enkoder(); break;
     case 's': test_motor(SOL, isnan(a) ? 30 : a); break;
@@ -278,8 +363,9 @@ void loop() {
     case 't': tarama_yap(); break;
     case 'o': {
       surus::Konum q = surus::konum();
-      Serial.printf("x %.3f  y %.3f  yön %.1f°  v %.3f  w %.3f  yol %.2f m  ön %.3f m\n", q.x, q.y, q.teta * RAD_TO_DEG, q.v, q.w,
-                    surus::toplam_yol(), tarama::son_mesafe());
+      Serial.printf("x %.3f  y %.3f  yön %.1f°  v %.3f  w %.3f  yol %.2f m  ön %.3f sol %.3f sağ %.3f m\n", q.x, q.y,
+                    q.teta * RAD_TO_DEG, q.v, q.w, surus::toplam_yol(), tarama::son_mesafe(TOF_ON),
+                    tarama::son_mesafe(TOF_SOL), tarama::son_mesafe(TOF_SAG));
       break;
     }
     default: yardim();

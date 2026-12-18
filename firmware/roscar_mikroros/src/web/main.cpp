@@ -1,7 +1,8 @@
 // RosCar v2 — Wi-Fi ile tarayıcıdan sürme (ROS gerekmez).
 // Kart kendi Wi-Fi ağını açar (AP). Bilgisayar ya da telefon bu ağa bağlanır, tarayıcıda http://192.168.4.1
-// Sayfa: ileri/geri/sol/sağ düğmeleri (basılı tut), WASD / ok tuşları, hız çubuğu, canlı VL53L0X mesafesi,
-// enkoder sayıları, gyro yönü, pil.
+// Sayfa: ileri/geri/sol/sağ düğmeleri (basılı tut), WASD / ok tuşları, hız çubuğu, canlı VL53L0X mesafeleri
+// (ön / sol / sağ), kamera görüntüsü, enkoder sayıları, gyro yönü, pil.
+// Kamera: J4'teki kamera kartına bu ağın adı/şifresi UART'tan yollanır; kamera ağa katılınca sayfada görüntüsü çıkar.
 //
 // Güvenlik: 0,4 s komut gelmezse motorlar durur (sayfa kapanır / Wi-Fi koparsa araç kaçmaz). İleri giderken
 // önde ON_ENGEL_M'den yakın engel varsa ileri hareket kesilir. Hız değişimi rampalıdır (akım sıçraması ve
@@ -14,6 +15,7 @@
 #include <WebServer.h>
 #include <Wire.h>
 #include "donanim.h"
+#include "kamera.h"
 
 using namespace donanim;
 
@@ -25,7 +27,7 @@ constexpr float RAMPA_SN = 2.5f;                    // PWM değişim hızı: 1 /
 static WebServer sunucu(80);
 static float hedef[2] = {0, 0}, simdiki[2] = {0, 0};
 static uint32_t son_komut_ms = 0;
-static float mesafe_m = NAN;
+static float mesafe_m[TOF_SAYI] = {NAN, NAN, NAN};
 static bool imu_ok = false;
 static float gyro_sapma = 0, yon_rad = 0;
 static bool engel_kesti = false;
@@ -46,7 +48,10 @@ button:active,button.basili{background:#2f7df6}
 label{display:block;margin-top:6px}
 </style></head><body>
 <h1>RosCar v2 · Wi-Fi sürüş</h1>
-<div class="kutu">Ön mesafe: <span class="buyuk" id="mes">–</span> <span id="engel" class="uyari"></span></div>
+<div class="kutu"><img id="kam" alt="" style="width:100%;max-width:420px;display:none;border-radius:8px">
+ <div id="kamy">kamera bekleniyor…</div></div>
+<div class="kutu">Ön mesafe: <span class="buyuk" id="mes">–</span> <span id="engel" class="uyari"></span><br>
+ Sol: <b id="mes_sol">–</b> · Sağ: <b id="mes_sag">–</b></div>
 <div class="izgara">
  <span></span><button data-y="ileri">▲</button><span></span>
  <button data-y="sol">◀</button><button id="dur">DUR</button><button data-y="sag">▶</button>
@@ -60,7 +65,7 @@ label{display:block;margin-top:6px}
 <div class="kutu" id="durum">bağlanıyor…</div>
 <script>
 const $=id=>document.getElementById(id);
-let yon=null, zam=null;
+let yon=null, zam=null, kamIp=null;
 const hiz=()=>+$('hiz').value, donus=()=>+$('donus').value;
 $('hiz').oninput=()=>$('hizy').textContent=hiz();
 $('donus').oninput=()=>$('donusy').textContent=donus();
@@ -86,7 +91,11 @@ addEventListener('blur',birak);
 async function guncelle(){
   try{
     const d=await (await fetch('/durum')).json();
-    $('mes').textContent = d.mesafe_mm===null ? 'okunmuyor' : (d.mesafe_mm<0 ? '> 120 cm' : (d.mesafe_mm/10).toFixed(1)+' cm');
+    const mm=v=> v===null ? 'yok' : (v<0 ? '> 120 cm' : (v/10).toFixed(1)+' cm');
+    $('mes').textContent = mm(d.mesafe_mm); $('mes_sol').textContent = mm(d.sol_mm); $('mes_sag').textContent = mm(d.sag_mm);
+    if(d.kamera_ip && kamIp!==d.kamera_ip){ kamIp=d.kamera_ip; $('kam').src='http://'+kamIp+':81/stream'; $('kam').style.display='block'; }
+    $('kamy').textContent = d.kamera_ip ? 'Kamera '+d.kamera_ip+' · '+d.kamera_hiz.toFixed(1)+' kare/s'
+                          : (d.kamera_bagli ? 'Kamera bağlı, Wi-Fi bekleniyor…' : 'Kamera J4\'ten cevap vermiyor');
     $('engel').textContent = d.engel ? 'ÖNDE ENGEL: ileri kesildi' : '';
     $('durum').innerHTML = 'Enkoder sol: <b>'+d.enk_sol+'</b> · sağ: <b>'+d.enk_sag+'</b><br>'+
       'Gyro yön: <b>'+(d.imu? d.yon_der.toFixed(1)+'°' : 'IMU yok')+'</b><br>'+
@@ -108,19 +117,26 @@ static void sur() {
   sunucu.send(200, "text/plain", "ok");
 }
 
+// JSON için mm: null = sensör yok / okunmuyor, -1 = menzil dışı
+static const char *mm_json(int i, char *b, size_t n) {
+  float m = mesafe_m[i];
+  if (!tof_var(i) || isnan(m)) return "null";
+  if (isinf(m)) return "-1";
+  snprintf(b, n, "%.0f", m * 1000);
+  return b;
+}
+
 static void durum() {
-  char b[320];
-  const char *mes;
-  char mtam[16];
-  if (isnan(mesafe_m)) mes = "null";
-  else if (isinf(mesafe_m)) mes = "-1";
-  else { snprintf(mtam, sizeof mtam, "%.0f", mesafe_m * 1000); mes = mtam; }
+  char b[480], m0[12], m1[12], m2[12];
   snprintf(b, sizeof b,
-           "{\"mesafe_mm\":%s,\"engel\":%s,\"enk_sol\":%lld,\"enk_sag\":%lld,\"imu\":%s,\"yon_der\":%.1f,"
-           "\"pwm_sol\":%d,\"pwm_sag\":%d,\"pil_v\":%.2f,\"istemci\":%d}",
-           mes, engel_kesti ? "true" : "false", (long long)enkoder(SOL), (long long)enkoder(SAG),
+           "{\"mesafe_mm\":%s,\"sol_mm\":%s,\"sag_mm\":%s,\"engel\":%s,\"enk_sol\":%lld,\"enk_sag\":%lld,"
+           "\"imu\":%s,\"yon_der\":%.1f,\"pwm_sol\":%d,\"pwm_sag\":%d,\"pil_v\":%.2f,\"istemci\":%d,"
+           "\"kamera_bagli\":%s,\"kamera_ip\":\"%s\",\"kamera_hiz\":%.1f}",
+           mm_json(TOF_ON, m0, sizeof m0), mm_json(TOF_SOL, m1, sizeof m1), mm_json(TOF_SAG, m2, sizeof m2),
+           engel_kesti ? "true" : "false", (long long)enkoder(SOL), (long long)enkoder(SAG),
            imu_ok ? "true" : "false", yon_rad * RAD_TO_DEG, (int)lroundf(simdiki[SOL] * 100),
-           (int)lroundf(simdiki[SAG] * 100), pil_volt(), WiFi.softAPgetStationNum());
+           (int)lroundf(simdiki[SAG] * 100), pil_volt(), WiFi.softAPgetStationNum(),
+           kamera::bagli() ? "true" : "false", kamera::ip(), kamera::hiz());
   sunucu.send(200, "application/json", b);
 }
 
@@ -150,14 +166,12 @@ void setup() {
   if (hat) {
     i2c_baslat();
     delay(50);
-    i2c_tara(Serial);
-    bool tof = false;
-    for (int deneme = 0; deneme < 3 && !tof; deneme++) {
-      tof = tof_baslat();
-      if (!tof) delay(100);
+    for (int deneme = 0; deneme < 3 && tof_sayisi() == 0; deneme++) {
+      tof_baslat(deneme == 2 ? &Serial : nullptr);
+      if (tof_sayisi() == 0) delay(100);
     }
-    if (tof) Serial.println("VL53L0X: açıldı");
-    else Serial.printf("VL53L0X: AÇILMADI (%s)\n", tof_hata());
+    if (tof_sayisi()) tof_baslat(&Serial);           // açılmayan varsa bir kez daha dene, sonucu yaz
+    i2c_tara(Serial);
     imu_ok = imu_baslat();
     Serial.println(imu_ok ? "IMU: bulundu" : "IMU: YOK");
   } else {
@@ -175,15 +189,21 @@ void setup() {
   sunucu.on("/durum", durum);
   sunucu.onNotFound([] { sunucu.send(404, "text/plain", "yok"); });
   sunucu.begin();
+  kamera::baslat();
+  kamera::wifi_ver(AP_ADI, AP_SIFRE);               // kamera bu ağa katılır, IP'sini UART'tan bildirir
   Serial.printf("Wi-Fi ağı: %s  şifre: %s\n", AP_ADI, AP_SIFRE);
   Serial.printf("Tarayıcıda aç: http://%s\n", WiFi.softAPIP().toString().c_str());
 }
 
 void loop() {
   sunucu.handleClient();
+  kamera::guncelle();
   uint32_t simdi = millis();
 
-  if (tof_var() && tof_hazir()) mesafe_m = tof_oku();
+  for (int i = 0; i < TOF_SAYI; i++)
+    if (tof_hazir(i)) mesafe_m[i] = tof_oku(i);
+  static uint32_t son_kam_yaz = 0;
+  if (simdi - son_kam_yaz > 10000) { son_kam_yaz = simdi; kamera::durum_yaz(Serial); }
 
   static uint32_t son_gyro = 0;
   if (imu_ok && simdi - son_gyro >= 5) {
@@ -201,7 +221,8 @@ void loop() {
     if (simdi - son_komut_ms > KOMUT_ZAMAN_ASIMI_MS) h[SOL] = h[SAG] = 0;   // komut kesildi -> dur
     engel_kesti = false;
     bool ileri = h[SOL] > 0 && h[SAG] > 0;
-    if (ileri && !isnan(mesafe_m) && !isinf(mesafe_m) && mesafe_m < ON_ENGEL_M) {
+    float on = mesafe_m[TOF_ON];
+    if (ileri && !isnan(on) && !isinf(on) && on < ON_ENGEL_M) {
       h[SOL] = h[SAG] = 0;
       engel_kesti = true;
     }

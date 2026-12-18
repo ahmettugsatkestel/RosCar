@@ -54,7 +54,7 @@ bool i2c_hat_kontrol(Print &out) {
 }
 
 void i2c_baslat() {
-  // Tek sensör kipi: J7/J8'e yan sensör takılıysa kapalı kalsın, ön sensörle 0x29'da çakışmasın.
+  // Yan sensörler kapalı başlar (XSHUT LOW); tof_baslat() sırayla açıp adres verir.
   pinMode(PIN_XSHUT_L, OUTPUT);
   pinMode(PIN_XSHUT_R, OUTPUT);
   digitalWrite(PIN_XSHUT_L, LOW);
@@ -70,7 +70,10 @@ void i2c_tara(Print &out) {
     Wire.beginTransmission(a);
     if (Wire.endTransmission() == 0) {
       out.printf("  I2C 0x%02X", a);
-      if (a == TOF_ADRES) out.print("  (VL53L0X)");
+      if (a == TOF_ADRES) out.print("  (VL53L0X, adres verilmemiş)");
+      if (a == TOF_ADRES_ON) out.print("  (VL53L0X ön)");
+      if (a == TOF_ADRES_SOL) out.print("  (VL53L0X sol)");
+      if (a == TOF_ADRES_SAG) out.print("  (VL53L0X sağ)");
       if (a == IMU_ADRES) out.print("  (LSM6DS3)");
       out.println();
       n++;
@@ -191,73 +194,127 @@ bool imu_gyro_z(float &rad_s) {
   return true;
 }
 
-// ---------------- VL53L0X ----------------
-static VL53L0X tof;
-static bool tof_acik = false;
-static char tof_hata_metni[160] = "";
+// ---------------- VL53L0X (üç sensör) ----------------
+// Üçü de 0x29 ile açılır. Sıra (TASARIM §5):
+//   1. Yan sensörlerin XSHUT'u LOW: kapalı (açılınca adresleri yine 0x29 olur).
+//   2. Ön sensör (XSHUT'u ESP'ye bağlı değil, hep açık) -> 0x30. ESP yalnız resetlendiyse zaten 0x30'dadır.
+//   3. Sol XSHUT HIGH -> 0x29'da uyanır -> 0x31.   4. Sağ XSHUT HIGH -> 0x32.
+// Adres kaydı I2C_SLAVE_DEVICE_ADDRESS (0x8A, 7 bit) ⚠ ST datasheet'inde kayıt haritası yok; Pololu kütüphanesinden.
+// Açılış süresi: XSHUT'tan sonra 10 ms beklenir (⚠ datasheet'teki açılış süresiyle karşılaştırılmadı; bol pay).
+const char *const TOF_AD[TOF_SAYI] = {"ön", "sol", "sağ"};
+static const uint8_t TOF_HEDEF[TOF_SAYI] = {TOF_ADRES_ON, TOF_ADRES_SOL, TOF_ADRES_SAG};
+static const int TOF_XSHUT[TOF_SAYI] = {-1, PIN_XSHUT_L, PIN_XSHUT_R};
+static VL53L0X tof[TOF_SAYI];
+static bool tof_acik[TOF_SAYI] = {false, false, false};
+static char tof_hata_metni[TOF_SAYI][160];
 
-const char *tof_hata() { return tof_hata_metni; }
+const char *tof_hata(int i) { return tof_hata_metni[i]; }
+bool tof_var(int i) { return i >= 0 && i < TOF_SAYI && tof_acik[i]; }
+int tof_sayisi() { return (int)tof_acik[0] + tof_acik[1] + tof_acik[2]; }
 
-bool tof_var() { return tof_acik; }
+static bool adres_var(uint8_t a) {
+  Wire.beginTransmission(a);
+  return Wire.endTransmission() == 0;
+}
+
+static void reg_yaz(uint8_t adres, uint8_t reg, uint8_t v) {
+  Wire.beginTransmission(adres);
+  Wire.write(reg);
+  Wire.write(v);
+  Wire.endTransmission();
+}
 
 // Yazılımla sıfırlama. Ön sensörün XSHUT ucu ESP'ye bağlı değil (J1 4 pinli), beslemesi de ESP resetiyle
 // kesilmiyor: ESP bir açılışın ortasında resetlenirse (ör. Wi-Fi açılırken BROWNOUT) sensör yarım ayarla
 // kalıyor ve init() başarısız oluyor (görüldü 2026-12-09). SOFT_RESET_GO2_SOFT_RESET_N (0xBF) = 0 -> 1:
 // ST API'deki VL53L0X_ResetDevice sırası; kayıt adresi Pololu kütüphanesinin listesinden (VL53L0X.h).
 // ⚠ ST datasheet'inde kayıt haritası yok, adres kütüphaneden.
-static void tof_yumusak_reset() {
-  tof.writeReg(VL53L0X::SOFT_RESET_GO2_SOFT_RESET_N, 0x00);
+static void tof_yumusak_reset(VL53L0X &s) {
+  s.writeReg(VL53L0X::SOFT_RESET_GO2_SOFT_RESET_N, 0x00);
   uint32_t t0 = millis();
-  while (tof.readReg(VL53L0X::IDENTIFICATION_REVISION_ID) != 0 && millis() - t0 < 20) delay(1);
+  while (s.readReg(VL53L0X::IDENTIFICATION_REVISION_ID) != 0 && millis() - t0 < 20) delay(1);
   // Sıfırdan çık: kimlik kaydı yeniden 0 dışı okunana kadar (en çok 200 ms) 0x01 yaz.
   t0 = millis();
   do {
-    tof.writeReg(VL53L0X::SOFT_RESET_GO2_SOFT_RESET_N, 0x01);
+    s.writeReg(VL53L0X::SOFT_RESET_GO2_SOFT_RESET_N, 0x01);
     delay(5);
-  } while (tof.readReg(VL53L0X::IDENTIFICATION_MODEL_ID) != 0xEE && millis() - t0 < 200);
+  } while (s.readReg(VL53L0X::IDENTIFICATION_MODEL_ID) != 0xEE && millis() - t0 < 200);
   delay(2);
 }
 
-bool tof_baslat() {
-  tof.setBus(&Wire);
-  tof.setTimeout(100);
-  uint8_t model = tof.readReg(VL53L0X::IDENTIFICATION_MODEL_ID);
-  uint8_t rev = tof.readReg(VL53L0X::IDENTIFICATION_REVISION_ID);
-  snprintf(tof_hata_metni, sizeof tof_hata_metni, "model 0x%02X (0xEE olmalı), revizyon 0x%02X", model, rev);
+static void hata_ekle(int i, const char *m) {
+  strncat(tof_hata_metni[i], m, sizeof tof_hata_metni[i] - strlen(tof_hata_metni[i]) - 1);
+}
+
+// 0x29'daki sensörü i. sensör yapar: adresini verir, ayarlar, sürekli ölçümü başlatır.
+static bool tof_ac(int i) {
+  tof[i] = VL53L0X();                               // nesne adresi 0x29'a dönsün (ikinci çağrıda eski adreste kalır)
+  VL53L0X &s = tof[i];
+  char *h = tof_hata_metni[i];
+  s.setBus(&Wire);
+  s.setTimeout(100);
+  s.setAddress(TOF_HEDEF[i]);                       // 0x29'a yazar, sonra yeni adresi kullanır
+  if (!adres_var(TOF_HEDEF[i])) {
+    snprintf(h, sizeof tof_hata_metni[i], "0x29'da vardı ama 0x%02X adresini almadı", TOF_HEDEF[i]);
+    return false;
+  }
+  uint8_t model = s.readReg(VL53L0X::IDENTIFICATION_MODEL_ID);
+  uint8_t rev = s.readReg(VL53L0X::IDENTIFICATION_REVISION_ID);
+  snprintf(h, sizeof tof_hata_metni[i], "0x%02X, model 0x%02X (0xEE olmalı), revizyon 0x%02X", TOF_HEDEF[i], model, rev);
   if (model != 0xEE) {                              // yalnız sensör tuhaf durumdaysa sıfırla
-    tof_yumusak_reset();
-    model = tof.readReg(VL53L0X::IDENTIFICATION_MODEL_ID);
-    rev = tof.readReg(VL53L0X::IDENTIFICATION_REVISION_ID);
-    snprintf(tof_hata_metni + strlen(tof_hata_metni), sizeof tof_hata_metni - strlen(tof_hata_metni),
-             "; sıfırlama sonrası 0x%02X / 0x%02X", model, rev);
+    tof_yumusak_reset(s);
+    model = s.readReg(VL53L0X::IDENTIFICATION_MODEL_ID);
+    rev = s.readReg(VL53L0X::IDENTIFICATION_REVISION_ID);
+    snprintf(h + strlen(h), sizeof tof_hata_metni[i] - strlen(h), "; sıfırlama sonrası 0x%02X / 0x%02X", model, rev);
   }
-  if (model != 0xEE) {
-    strncat(tof_hata_metni, " -> GÜCÜ KES-AÇ (USB ve J5'i birkaç saniye çıkar)", sizeof tof_hata_metni - strlen(tof_hata_metni) - 1);
-    return false;
-  }
-  if (!tof.init()) {
-    strncat(tof_hata_metni, tof.timeoutOccurred() ? " -> init: ZAMAN AŞIMI" : " -> init başarısız", sizeof tof_hata_metni - strlen(tof_hata_metni) - 1);
-    return false;
-  }
-  if (!tof.setMeasurementTimingBudget(TOF_ZAMAN_BUTCESI_US)) {
-    strncat(tof_hata_metni, " -> zaman bütçesi ayarlanamadı", sizeof tof_hata_metni - strlen(tof_hata_metni) - 1);
-    return false;
-  }
-  tof.startContinuous(0);                           // arka arkaya ölçüm
-  tof_acik = true;
+  if (model != 0xEE) { hata_ekle(i, " -> GÜCÜ KES-AÇ (USB ve J5'i birkaç saniye çıkar)"); return false; }
+  if (!s.init()) { hata_ekle(i, s.timeoutOccurred() ? " -> init: ZAMAN AŞIMI" : " -> init başarısız (GÜCÜ KES-AÇ: USB'yi birkaç saniye çıkar)"); return false; }
+  if (!s.setMeasurementTimingBudget(TOF_ZAMAN_BUTCESI_US)) { hata_ekle(i, " -> zaman bütçesi ayarlanamadı"); return false; }
+  s.startContinuous(0);                             // arka arkaya ölçüm
+  tof_acik[i] = true;
   return true;
 }
 
-bool tof_hazir() {
-  if (!tof_acik) return false;
-  // Kütüphanenin readRangeContinuousMillimeters() işlevi veri gelene kadar bekler; döngüyü durdurmamak
-  // için önce kesme durumuna bakılır (kütüphane de aynı biti bekliyor).
-  return (tof.readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 0x07) != 0;
+int tof_baslat(Print *out) {
+  for (int i = 0; i < TOF_SAYI; i++) {
+    tof_acik[i] = false;
+    snprintf(tof_hata_metni[i], sizeof tof_hata_metni[i], "takılı değil (I2C'de cevap yok)");
+  }
+  // 1. yanlar kapalı
+  digitalWrite(PIN_XSHUT_L, LOW);
+  digitalWrite(PIN_XSHUT_R, LOW);
+  delay(10);
+  // 2. ön. Önceki açılıştan 0x30'da kaldıysa (yalnız ESP resetlendi) önce 0x29'a geri al: aynı yoldan açılsın.
+  if (adres_var(TOF_ADRES_ON) && !adres_var(TOF_ADRES)) {
+    reg_yaz(TOF_ADRES_ON, VL53L0X::I2C_SLAVE_DEVICE_ADDRESS, TOF_ADRES);
+    delay(2);
+  }
+  // Yanlar da ESP resetinden önce 0x31/0x32 almış olabilir; XSHUT LOW onları kapattı, I2C'de görünmemeleri gerekir.
+  if (adres_var(TOF_ADRES)) tof_ac(TOF_ON);
+  // 3-4. yanlar sırayla
+  for (int i = TOF_SOL; i <= TOF_SAG; i++) {
+    digitalWrite(TOF_XSHUT[i], HIGH);
+    delay(10);
+    if (adres_var(TOF_ADRES)) tof_ac(i);
+    else digitalWrite(TOF_XSHUT[i], LOW);          // takılı değil: kapalı kalsın
+  }
+  if (out) {
+    for (int i = 0; i < TOF_SAYI; i++)
+      out->printf("VL53L0X %-3s: %s%s\n", TOF_AD[i], tof_acik[i] ? "açıldı " : "YOK  ", tof_hata_metni[i]);
+  }
+  return tof_sayisi();
 }
 
-float tof_oku() {
-  uint16_t mm = tof.readRangeContinuousMillimeters();
-  if (tof.timeoutOccurred()) return NAN;
+bool tof_hazir(int i) {
+  if (!tof_var(i)) return false;
+  // Kütüphanenin readRangeContinuousMillimeters() işlevi veri gelene kadar bekler; döngüyü durdurmamak
+  // için önce kesme durumuna bakılır (kütüphane de aynı biti bekliyor).
+  return (tof[i].readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 0x07) != 0;
+}
+
+float tof_oku(int i) {
+  uint16_t mm = tof[i].readRangeContinuousMillimeters();
+  if (tof[i].timeoutOccurred()) return NAN;
   float m = mm / 1000.0f;
   if (m > TOF_MAKS_M) return INFINITY;              // hedef yok ya da güvenilir menzil dışında
   return m;

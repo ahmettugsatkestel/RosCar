@@ -35,6 +35,14 @@ def generate_launch_description():
              arguments=["--x", "0", "--y", "0", "--z", LAZER_Z,
                         "--frame-id", "base_link", "--child-frame-id", "lazer_link"]),
 
+        # VL53L0X'lerin yeri (roscar_mikroros/include/ayarlar.h TOF_*): /mesafe, /mesafe_sol, /mesafe_sag bu çerçevelerde.
+        *[Node(package="tf2_ros", executable="static_transform_publisher", name=f"{ad}_tf",
+               arguments=["--x", x, "--y", y, "--z", z, "--yaw", yaw,
+                          "--frame-id", "base_link", "--child-frame-id", ad])
+          for ad, x, y, z, yaw in [("tof_on_link", "0.052", "0", "0.047", "0"),
+                                   ("tof_sol_link", "0.018", "0.052", "0.052", "1.5708"),
+                                   ("tof_sag_link", "0.018", "-0.052", "0.052", "-1.5708")]],
+
         # Jazzy'de slam_toolbox bir yaşam döngüsü (lifecycle) düğümü: kendi launch dosyası onu yapılandırıp etkinleştirir.
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(

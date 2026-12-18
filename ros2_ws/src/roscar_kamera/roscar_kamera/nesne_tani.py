@@ -3,11 +3,15 @@
 Yayınlar:
   /kamera/tespitler                vision_msgs/Detection2DArray  (piksel; class_id Türkçe ad, ör. "şişe")
   /kamera/tespit_resmi/compressed  kutular çizilmiş JPEG (rqt_image_view ile bakılır)
+  /kamera/bulunan/compressed       yalnız "aranan" türlerden biri görülünce, kutulu JPEG (en sık aralik_s'de bir)
 Parametreler:
   model_yolu   NanoDet ONNX dosyası (depoda yok; KURULUM.md Adım 6)
   esik         0.40   en düşük güven
   duz_alan     ''     kalibrasyon/duz_alan.npz yolu (boşsa düzeltme yok)
   cevir        False  görüntüyü 180° çevir (kamera ters takılıysa)
+  aranan       ''     virgüllü Türkçe tür adları, ör. "bardak" ya da "bardak,şişe" (boşsa /kamera/bulunan yayınlanmaz)
+  aralik_s     2.0    /kamera/bulunan için en kısa aralık (aynı bardak için saniyede 10 resim yağmasın)
+  kayit        ''     klasör: verilirse bulunan resimler oraya da JPEG olarak kaydedilir
 Yetişemezse kare atlar: hep en son kareye bakar.
 """
 import os
@@ -36,6 +40,16 @@ class NesneTani(Node):
         self.esik = float(self.declare_parameter("esik", 0.40).value)
         duz = os.path.expanduser(self.declare_parameter("duz_alan", "").value)
         self.cevir = bool(self.declare_parameter("cevir", False).value)
+        aranan = str(self.declare_parameter("aranan", "").value)
+        self.aranan = {a.strip() for a in aranan.split(",") if a.strip()}
+        bilinmeyen = self.aranan - set(COCO_TR)
+        if bilinmeyen:
+            raise SystemExit(f"bilinmeyen tür: {', '.join(sorted(bilinmeyen))}  (adlar nanodet.py COCO_TR listesinde)")
+        self.aralik = float(self.declare_parameter("aralik_s", 2.0).value)
+        self.kayit = os.path.expanduser(str(self.declare_parameter("kayit", "").value))
+        if self.kayit:
+            os.makedirs(self.kayit, exist_ok=True)
+        self.son_bulunan = 0.0
         if not os.path.exists(yol):
             raise SystemExit(f"model yok: {yol}  (KURULUM.md Adım 6'daki wget komutu)")
         self.model = NanoDet(yol)
@@ -44,11 +58,13 @@ class NesneTani(Node):
             self.get_logger().warn(f"düz alan dosyası yok, düzeltmesiz: {duz}")
         self.tespit = self.create_publisher(Detection2DArray, "kamera/tespitler", 10)
         self.resim = self.create_publisher(CompressedImage, "kamera/tespit_resmi/compressed", qos_profile_sensor_data)
+        self.bulunan = self.create_publisher(CompressedImage, "kamera/bulunan/compressed", 10)
         self.create_subscription(CompressedImage, "kamera/image/compressed", self.gelen, qos_profile_sensor_data)
         self.son, self.kosul = None, threading.Condition()
         self.calis = True
         threading.Thread(target=self.isci, daemon=True).start()
-        self.get_logger().info(f"model {yol}, eşik {self.esik}, düz alan {'var' if self.duz else 'yok'}")
+        self.get_logger().info(f"model {yol}, eşik {self.esik}, düz alan {'var' if self.duz else 'yok'}, "
+                               f"aranan {', '.join(sorted(self.aranan)) or 'yok'}")
 
     def gelen(self, m):
         with self.kosul:
@@ -94,8 +110,11 @@ class NesneTani(Node):
             d.results.append(h)
             dz.detections.append(d)
         self.tespit.publish(dz)
-        if self.resim.get_subscription_count() == 0:
-            return                   # izleyen yoksa resim çizme
+        bul = [d for d in sonuc if COCO_TR[d[5]] in self.aranan]
+        simdi = time.monotonic()
+        bulunan_gerek = bool(bul) and simdi - self.son_bulunan >= self.aralik
+        if self.resim.get_subscription_count() == 0 and not bulunan_gerek:
+            return                   # izleyen yok, aranan da yok: resim çizme
         bgr = np.ascontiguousarray(rgb[:, :, ::-1])
         for x1, y1, x2, y2, g, c in sonuc:
             r = RENKLER[c % len(RENKLER)]
@@ -104,10 +123,22 @@ class NesneTani(Node):
             cv2.putText(bgr, f"{COCO_TR[c].translate(ASCII)} %{g * 100:.0f}", (int(x1) + 2, max(12, int(y1) - 4)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, r, 1, cv2.LINE_AA)
         ok, jpg = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 80])
-        if ok:
-            m = CompressedImage()
-            m.header, m.format, m.data = header, "jpeg", jpg.tobytes()
+        if not ok:
+            return
+        m = CompressedImage()
+        m.header, m.format, m.data = header, "jpeg", jpg.tobytes()
+        if self.resim.get_subscription_count():
             self.resim.publish(m)
+        if bulunan_gerek:
+            self.son_bulunan = simdi
+            self.bulunan.publish(m)
+            ozet = ", ".join(f"{COCO_TR[c]} %{g * 100:.0f}" for *_, g, c in bul)
+            if self.kayit:
+                ad = os.path.join(self.kayit, time.strftime("%Y%m%d_%H%M%S") + f"_{int(simdi * 1000) % 1000:03d}.jpg")
+                with open(ad, "wb") as f:
+                    f.write(m.data)
+                ozet += f" -> {ad}"
+            self.get_logger().info(f"BULUNDU: {ozet}")
 
 
 def main():
